@@ -293,3 +293,4 @@ main p:not(.cta-links), .faq .answer, .site-footer .wrap > div:first-child {
 @media(max-width:820px) { .faculty-grid { grid-template-columns:1fr; } }
 @media(max-width:480px) { .faculty-grid article { grid-template-columns:72px minmax(0,1fr); padding:1rem; align-items:center; } .faculty-grid img { width:72px; height:72px; grid-row:auto; } .faculty-grid p { grid-column:1/-1; margin-top:.75rem; } }
 .faculty-area { display:block; margin-bottom:.35rem; font-size:.9em; color:var(--navy); text-align:left; }
+.careers-team { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1.5rem; } #presenters { scroll-margin-top: 6rem; }
