@@ -59,12 +59,13 @@
       grid.innerHTML = '<div class="band-track"><div class="band-group">' + marks + '</div></div>';
       var track = grid.firstElementChild, group = track.firstElementChild;
       function fillBand() {
-        while (track.children.length > 1) track.lastElementChild.remove();
-        var width = group.offsetWidth;
+        var width = group.getBoundingClientRect().width;
         if (!width) return;
         track.style.setProperty('--shift', '-' + width + 'px');
         track.style.animationDuration = (width / 32) + 's';
-        for (var i = 0; i < Math.ceil(grid.clientWidth / width); i++) {
+        var needed = 1 + Math.ceil(grid.clientWidth / width);
+        while (track.children.length > needed) track.lastElementChild.remove();
+        while (track.children.length < needed) {
           var copy = group.cloneNode(true);
           copy.setAttribute('aria-hidden', 'true');
           copy.querySelectorAll('a').forEach(function (link) { link.tabIndex = -1; });
@@ -72,7 +73,9 @@
         }
       }
       fillBand();
-      window.addEventListener('resize', fillBand);
+      var bandObserver = new ResizeObserver(fillBand);
+      bandObserver.observe(group);
+      bandObserver.observe(grid);
       var toggle = $('#band-toggle');
       toggle.hidden = false;
       toggle.onclick = function () {

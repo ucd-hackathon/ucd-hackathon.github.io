@@ -332,3 +332,10 @@ main p:not(.cta-links), .faq .answer, .site-footer .wrap > div:first-child {
   .band-mark:hover { opacity:1 }
 }
 @media (prefers-reduced-motion:reduce) { .band-window { mask-image:none } .band-mark { padding-inline:8px } }
+
+@media (prefers-reduced-motion:no-preference) {
+  .band-group { flex:none }
+  .band-track { will-change:transform }
+}
+.band-mark img[src="partners/openai.svg"] { aspect-ratio:1 }
+.band-mark img[src="partners/mastercard.svg"] { aspect-ratio:84 / 52 }
