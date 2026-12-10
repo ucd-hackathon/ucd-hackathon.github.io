@@ -54,7 +54,7 @@
       grid.className = 'band-window';
       var marks = list.map(function (p) {
         var content = '<img src="' + esc(p.file) + '" alt=""><span>' + esc(p.name || '') + '</span>';
-        return p.url ? '<a class="band-mark" href="' + esc(p.url) + '">' + content + '</a>' : '<span class="band-mark">' + content + '</span>';
+        return p.url ? '<a class="band-mark" target="_blank" rel="noopener" href="' + esc(p.url) + '">' + content + '</a>' : '<span class="band-mark">' + content + '</span>';
       }).join('');
       grid.innerHTML = '<div class="band-track"><div class="band-group">' + marks + '</div></div>';
       var track = grid.firstElementChild, group = track.firstElementChild;
