@@ -315,3 +315,20 @@ main p:not(.cta-links), .faq .answer, .site-footer .wrap > div:first-child {
  .band-mark { width:auto; padding-inline:12px }
  .band-window { mask-image:none }
 }
+
+@media (hover: hover) {
+  .band-track:has(.band-mark:hover) { animation-play-state: paused }
+  .band-mark:hover { color: #111 }
+  .band-mark:hover img { filter: none; opacity: 1 }
+}
+
+#partners { padding:28px clamp(16px,2.5vw,48px); color:#6f6f6f }
+.band-label { position:relative; min-height:44px; display:grid; align-content:center; width:clamp(88px,9vw,168px) }
+.band-window { mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent) }
+.band-mark { width:auto; height:44px; padding:8px 32px; white-space:nowrap; font-size:26px; color:#111; opacity:.55; transition:opacity .2s }
+.band-mark img { height:28px; opacity:1; transition:filter .2s }
+@media (hover:hover) {
+  #band-toggle:not(:focus-visible) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0 }
+  .band-mark:hover { opacity:1 }
+}
+@media (prefers-reduced-motion:reduce) { .band-window { mask-image:none } .band-mark { padding-inline:8px } }

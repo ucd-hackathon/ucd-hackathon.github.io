@@ -67,7 +67,7 @@
         for (var i = 0; i < Math.ceil(grid.clientWidth / width); i++) {
           var copy = group.cloneNode(true);
           copy.setAttribute('aria-hidden', 'true');
-          copy.setAttribute('inert', '');
+          copy.querySelectorAll('a').forEach(function (link) { link.tabIndex = -1; });
           track.appendChild(copy);
         }
       }
