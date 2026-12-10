@@ -344,3 +344,11 @@ main p:not(.cta-links), .faq .answer, .site-footer .wrap > div:first-child {
 }
 .band-mark img[src="partners/openai.svg"] { aspect-ratio:1 }
 .band-mark img[src="partners/mastercard.svg"] { aspect-ratio:84 / 52 }
+
+/* Separate the judging panel from the live final description. */
+.slot #industry-judging-panel {
+  margin: clamp(1.25rem, 3vw, 1.75rem) 0 .65rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.slot #industry-judging-panel + p + p { margin-top: .5rem; }
