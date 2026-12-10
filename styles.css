@@ -353,4 +353,4 @@ main p:not(.cta-links), .faq .answer, .site-footer .wrap > div:first-child {
 }
 .slot .judge-list { display:grid; gap:.75rem; margin:0; padding:0; list-style:none; }
 .judge-list li { display:flex; align-items:center; gap:.75rem; color:var(--muted); }
-.judge-list img { flex:none; width:48px; height:48px; border-radius:50%; object-fit:cover; }
+.judge-list img { flex:none; width:clamp(72px, 18vw, 96px); height:clamp(72px, 18vw, 96px); border-radius:50%; object-fit:cover; }
