@@ -296,3 +296,22 @@ main p:not(.cta-links), .faq .answer, .site-footer .wrap > div:first-child {
 .careers-team { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1.5rem; } #presenters { scroll-margin-top: 6rem; }
 .organiser-initials { display:grid; place-items:center; width:104px; height:104px; grid-row:span 2; border-radius:50%; background:var(--sky); color:var(--navy); font-size:2rem; font-weight:800; } @media(max-width:480px) { .organiser-initials { width:72px; height:72px; grid-row:auto; font-size:1.55rem; } }
 .portrait-facing-right { transform: scaleX(-1); }
+
+#partners { display:flex; align-items:center; padding:24px clamp(16px,3vw,54px); background:#f8f7f4; color:#545454; border-block:1px solid #dedcd6 }
+.band-label { flex:none; padding-right:clamp(14px,2vw,38px); border-right:1px solid #d5d3cd }
+#partner-heading { margin:0; font:700 1rem/1.3 monospace; text-transform:uppercase; letter-spacing:.04em }
+#band-toggle { background:none; color:inherit; border:0; padding:5px 0; cursor:pointer; font:inherit; font-size:.75rem; text-decoration:underline }
+.band-window { min-width:0; flex:1; overflow:hidden; mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent) }
+.band-track,.band-group,.band-mark { display:flex; align-items:center }
+.band-track { width:max-content; animation:partner-scroll linear infinite }
+.band-track.paused,.band-track:focus-within { animation-play-state:paused }
+.band-mark { justify-content:center; gap:10px; width:clamp(180px,23vw,370px); height:76px; font:600 clamp(20px,2vw,32px)/1 Arial,sans-serif; letter-spacing:-.045em }
+.band-mark img { width:auto; height:1.35em; filter:grayscale(1); opacity:.72 }
+@keyframes partner-scroll { to { transform:translateX(var(--shift)) } }
+@media(prefers-reduced-motion:reduce) {
+ #band-toggle,.band-group[aria-hidden] { display:none }
+ .band-track { animation:none; width:100% }
+ .band-group { flex-wrap:wrap; justify-content:space-evenly; width:100% }
+ .band-mark { width:auto; padding-inline:12px }
+ .band-window { mask-image:none }
+}

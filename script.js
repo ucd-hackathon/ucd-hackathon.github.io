@@ -51,13 +51,33 @@
   if (grid) {
     var list = Array.isArray(C.partners) ? C.partners.filter(function (p) { return p && p.file; }) : [];
     if (list.length) {
-      grid.className = 'partners-grid';
-      grid.innerHTML = list.map(function (p) {
-        var img = '<img src="' + esc(p.file) + '" alt="' + esc(p.name || '') + '" loading="lazy">';
-        return p.url
-          ? '<a class="partner" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="' + esc(p.name || '') + '">' + img + '</a>'
-          : '<div class="partner" title="' + esc(p.name || '') + '">' + img + '</div>';
+      grid.className = 'band-window';
+      var marks = list.map(function (p) {
+        var content = '<img src="' + esc(p.file) + '" alt=""><span>' + esc(p.name || '') + '</span>';
+        return p.url ? '<a class="band-mark" href="' + esc(p.url) + '">' + content + '</a>' : '<span class="band-mark">' + content + '</span>';
       }).join('');
+      grid.innerHTML = '<div class="band-track"><div class="band-group">' + marks + '</div></div>';
+      var track = grid.firstElementChild, group = track.firstElementChild;
+      function fillBand() {
+        while (track.children.length > 1) track.lastElementChild.remove();
+        var width = group.offsetWidth;
+        if (!width) return;
+        track.style.setProperty('--shift', '-' + width + 'px');
+        track.style.animationDuration = (width / 32) + 's';
+        for (var i = 0; i < Math.ceil(grid.clientWidth / width); i++) {
+          var copy = group.cloneNode(true);
+          copy.setAttribute('aria-hidden', 'true');
+          copy.setAttribute('inert', '');
+          track.appendChild(copy);
+        }
+      }
+      fillBand();
+      window.addEventListener('resize', fillBand);
+      var toggle = $('#band-toggle');
+      toggle.hidden = false;
+      toggle.onclick = function () {
+        toggle.textContent = track.classList.toggle('paused') ? 'Resume motion' : 'Pause motion';
+      };
     } else {
       grid.className = 'partners-empty';
       grid.innerHTML = '<strong>Partners to be announced.</strong><br>Want your logo here? ' +

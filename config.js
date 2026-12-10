@@ -36,7 +36,8 @@ window.HACKATHON = {
   /* Partner logos. Drop the image into partners/ and add a line here.
      Empty list = the section says partners are to be announced. */
   partners: [
-    // { name: 'Example AI', file: 'partners/example.svg', url: 'https://example.com' },
+    { name: 'OpenAI', file: 'partners/openai.svg' },
+    { name: 'Mastercard', file: 'partners/mastercard.svg' },
   ],
 
   /* Who to write to. Used for the "Become a partner" and "Questions?" links. */
