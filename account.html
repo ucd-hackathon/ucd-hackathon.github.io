@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Account · UCD Smurfit Agentic AI Hackathon</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css?v=registration">
+  <link rel="stylesheet" href="account.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./">
+        <img class="brand-mark" src="favicon.svg" alt="" width="40" height="40">
+        <span class="brand-text"><span class="top">UCD</span><span class="bottom">AGENTIC AI HACKATHON</span></span>
+      </a>
+      <a class="home" href="./">Event info</a>
+    </div>
+  </header>
+  <main class="panel" id="panel">
+    <div class="intro">
+      <h1 id="heading" tabindex="-1">Hackathon account</h1>
+      <a href="#login" id="switch" hidden>Log in</a>
+    </div>
+    <p id="description">Loading your account…</p>
+    <noscript>Enable JavaScript to register or log in.</noscript>
+    <form id="account" hidden method="post">
+      <fieldset id="fields">
+        <legend class="skip">Account details</legend>
+        <div class="credentials">
+          <label>UCD email
+            <input name="email" type="email" autocomplete="username" maxlength="254" required
+              aria-describedby="domain" autocapitalize="none" spellcheck="false">
+            <small id="domain">@ucdconnect.ie or @ucd.ie</small>
+          </label>
+          <label id="password-label">Hackathon password
+            <input name="password" type="password" autocomplete="current-password" maxlength="4096" required>
+            <small id="hint">Use at least 8 characters. Choose a new password unique to this event.</small>
+          </label>
+        </div>
+        <div id="profile" hidden>
+          <h2>About you</h2>
+          <div class="answers">
+            <label class="name">Full name<input name="name" autocomplete="name" maxlength="120" required></label>
+            <label>Age<select name="age" required></select></label>
+            <label>Gender<select name="gender" required></select></label>
+            <label>Nationality (Country)<select name="nationality" required></select></label>
+            <label>Country of residence<select name="country" required></select></label>
+            <label>Level of study<select name="levelOfStudy" required></select></label>
+            <label>Work experience (years)<input name="workExperience" type="number" inputmode="numeric" min="0" max="50" step="1" required></label>
+            <label>Occupation<select name="occupation" required></select></label>
+            <label>Industry<select name="industry" required></select></label>
+            <label>English fluency<select name="englishFluency" required></select></label>
+          </div>
+          <p class="privacy">The organisers use your details to manage hackathon registrations. Firebase stores your answers and handles your password separately.</p>
+        </div>
+      </fieldset>
+      <div class="buttons">
+        <button class="btn btn-primary" id="submit" type="submit">Log in</button>
+        <a id="forgot" href="#reset">Forgot password?</a>
+      </div>
+    </form>
+    <div class="buttons" id="next" hidden>
+      <a class="btn btn-primary" href="#login">Log in</a>
+      <a href="#resend">Resend verification email</a>
+    </div>
+    <button class="btn btn-dark" id="logout" hidden>Log out</button>
+    <p role="status" id="message" aria-live="polite"></p>
+  </main>
+  <script type="module" src="account.mjs"></script>
+</body>
+</html>

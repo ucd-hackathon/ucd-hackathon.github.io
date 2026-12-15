@@ -1,6 +1,6 @@
 /* UCD AI Hackathon — page behaviour. No dependencies.
-   Reads window.HACKATHON (config.js) and fills every [data-cfg] slot, wires the
-   register buttons, draws the stats and partner logos, runs the countdown,
+   Reads window.HACKATHON (config.js) and fills every [data-cfg] slot,
+   draws the stats and partner logos, runs the countdown,
    the Saturday/Sunday tabs and the mobile menu. */
 (function () {
   'use strict';
@@ -12,19 +12,6 @@
   $$('[data-cfg]').forEach(function (el) {
     var v = C[el.getAttribute('data-cfg')];
     if (v !== undefined && v !== null && String(v).trim() !== '') el.textContent = v;
-  });
-
-  /* ---- register buttons ---- */
-  var url = (C.registerUrl || '').trim();
-  $$('[data-register]').forEach(function (a) {
-    if (url) {
-      a.textContent = 'Register now';
-      a.href = url; a.target = '_blank'; a.rel = 'noopener';
-    } else {
-      a.textContent = 'Registration opens 6 January';
-      a.setAttribute('aria-disabled', 'true');
-      a.addEventListener('click', function (e) { e.preventDefault(); });
-    }
   });
 
   /* ---- mail links ---- */

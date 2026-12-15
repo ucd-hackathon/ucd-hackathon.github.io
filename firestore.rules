@@ -1,0 +1,122 @@
+rules_version = '2';
+// registrations/{uid} holds one private form per account. The document ID is the owner.
+// Pending forms are write-once and unreadable until email verification.
+// Only the first verified login can add a confirmation timestamp.
+// Organisers use the Firebase console with IAM, never a client-side administrator role.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email.size() <= 254
+        && request.auth.token.email.matches('^[^@\\s]+@ucd(connect)?[.]ie$');
+    }
+    function verified() {
+      return request.auth.token.email_verified == true;
+    }
+    function valid(data) {
+      return data.keys().hasOnly(['email','name','workExperience','createdAt','confirmedAt',
+        'age','gender','nationality','country','levelOfStudy','occupation','industry','englishFluency'])
+        && data.email == request.auth.token.email
+        && data.name is string && data.name.size() <= 120 && data.name.matches('.*[^\\s].*')
+        && data.workExperience is int && data.workExperience >= 0 && data.workExperience <= 50
+        && data.createdAt is timestamp
+        && (data.confirmedAt == null || data.confirmedAt is timestamp)
+        && data.age in ageOptions() && data.gender in genderOptions()
+        && data.nationality in nationalityOptions() && data.country in nationalityOptions()
+        && data.levelOfStudy in levelOfStudyOptions() && data.occupation in occupationOptions()
+        && data.industry in industryOptions() && data.englishFluency in englishFluencyOptions();
+    }
+    match /registrations/{uid} {
+      allow get: if isOwner(uid) && verified()
+        && (resource == null || resource.data.email == request.auth.token.email);
+      allow create: if isOwner(uid) && valid(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && (verified() ? request.resource.data.confirmedAt == request.time
+                       : request.resource.data.confirmedAt == null);
+      allow update: if isOwner(uid) && verified() && valid(request.resource.data)
+        && resource.data.confirmedAt == null && request.resource.data.confirmedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedAt']);
+    }
+
+    function ageOptions() {
+      return [
+        "18-24", "25-34", "35-44", "45-54", "55-64",
+        "65+"
+      ];
+    }
+    function genderOptions() {
+      return [
+        "Male", "Female", "Non-binary", "Prefer not to say", "Other"
+      ];
+    }
+    function nationalityOptions() {
+      return [
+        "Afghanistan", "Albania", "Algeria", "Andorra", "Angola",
+        "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria",
+        "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados",
+        "Belarus", "Belgium", "Belize", "Benin", "Bhutan",
+        "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei",
+        "Bulgaria", "Burkina Faso", "Burundi", "Cabo Verde", "Cambodia",
+        "Cameroon", "Canada", "Central African Republic", "Chad", "Chile",
+        "China", "Colombia", "Comoros", "Congo (DRC)", "Congo (Republic)",
+        "Costa Rica", "Croatia", "Cuba", "Cyprus", "Czech Republic",
+        "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador",
+        "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia",
+        "Eswatini", "Ethiopia", "Fiji", "Finland", "France",
+        "Gabon", "Gambia", "Georgia", "Germany", "Ghana",
+        "Greece", "Grenada", "Guatemala", "Guinea", "Guinea-Bissau",
+        "Guyana", "Haiti", "Honduras", "Hungary", "Iceland",
+        "India", "Indonesia", "Iran", "Iraq", "Ireland",
+        "Israel", "Italy", "Ivory Coast", "Jamaica", "Japan",
+        "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Kosovo",
+        "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon",
+        "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania",
+        "Luxembourg", "Madagascar", "Malawi", "Malaysia", "Maldives",
+        "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius",
+        "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia",
+        "Montenegro", "Morocco", "Mozambique", "Myanmar", "Namibia",
+        "Nauru", "Nepal", "Netherlands", "New Zealand", "Nicaragua",
+        "Niger", "Nigeria", "North Korea", "North Macedonia", "Norway",
+        "Oman", "Pakistan", "Palau", "Palestine", "Panama",
+        "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Poland",
+        "Portugal", "Qatar", "Romania", "Russia", "Rwanda",
+        "Saint Kitts and Nevis", "Saint Lucia", "Saint Vincent and the Grenadines", "Samoa", "San Marino",
+        "Sao Tome and Principe", "Saudi Arabia", "Senegal", "Serbia", "Seychelles",
+        "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands",
+        "Somalia", "South Africa", "South Korea", "South Sudan", "Spain",
+        "Sri Lanka", "Sudan", "Suriname", "Sweden", "Switzerland",
+        "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand",
+        "Timor-Leste", "Togo", "Tonga", "Trinidad and Tobago", "Tunisia",
+        "Turkey", "Turkmenistan", "Tuvalu", "Uganda", "Ukraine",
+        "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan",
+        "Vanuatu", "Vatican City", "Venezuela", "Vietnam", "Yemen",
+        "Zambia", "Zimbabwe"
+      ];
+    }
+    function levelOfStudyOptions() {
+      return [
+        "Undergraduate", "Postgraduate (Masters)", "Postgraduate (PhD)", "MBA", "Other"
+      ];
+    }
+    function occupationOptions() {
+      return [
+        "Student", "Employed full-time", "Employed part-time", "Self-employed", "Unemployed",
+        "Retired", "Other"
+      ];
+    }
+    function industryOptions() {
+      return [
+        "Agriculture & Food", "Banking & Financial Services", "Construction & Real Estate", "Consulting", "Consumer Goods & Retail",
+        "Education & Research", "Energy & Utilities", "Engineering & Manufacturing", "Entertainment & Media", "Government & Public Sector",
+        "Healthcare & Pharmaceuticals", "Hospitality & Tourism", "Insurance", "Legal Services", "Logistics & Transportation",
+        "Marketing & Advertising", "Non-profit & NGO", "Technology & Software", "Telecommunications", "Other"
+      ];
+    }
+    function englishFluencyOptions() {
+      return [
+        "Native speaker", "Fluent", "Advanced", "Intermediate", "Basic"
+      ];
+    }
+  }
+}

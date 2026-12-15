@@ -1,0 +1,200 @@
+import { choices } from './choices.mjs';
+
+const byId = id => document.getElementById(id);
+const form = byId('account');
+const { email, password } = form.elements;
+const fullName = form.elements.namedItem('name');
+const domain = /^[^\s@]+@ucd(?:connect)?\.ie$/i;
+const domainHelp = 'Enter a UCD email ending in @ucdconnect.ie or @ucd.ie.';
+const message = byId('message');
+let firebase, mode, busy = false, verifiedUser;
+
+for (const select of form.querySelectorAll('select')) {
+  select.add(new Option('Choose…', '', true, true));
+  select.options[0].disabled = true;
+  for (const value of choices[select.name]) select.add(new Option(value, value));
+}
+
+const screens = {
+  register: ['Register for the hackathon', 'All fields are required. We’ll send you a link to verify your UCD email.', 'Register'],
+  login: ['Log in', 'Use your UCD email and the password you created for the hackathon.', 'Log in'],
+  reset: ['Reset password', 'Enter your UCD email to request a password reset link.', 'Send reset link'],
+  resend: ['Resend verification', 'Enter your UCD email and hackathon password to request a fresh link.', 'Send verification email'],
+  verify: ['Check your inbox', 'Click the link in your UCD email, then return here to log in. If you’ve already verified your email, log in now. Check your spam folder if the message hasn’t arrived.'],
+  complete: ['Finish registration', 'Your email is verified. Complete all fields to save your registration.', 'Save registration'],
+  ready: ['You’re registered', 'We’ll post more details here in January 2027.']
+};
+
+function notify(text = '', error = false) {
+  message.textContent = text;
+  message.classList.toggle('error', error);
+}
+
+function show(next) {
+  mode = next;
+  const [title, description, submit] = screens[mode];
+  const profile = ['register', 'complete'].includes(mode);
+  const needsPassword = !['reset', 'complete'].includes(mode);
+  notify();
+  document.title = title + ' · UCD Hackathon';
+  byId('heading').textContent = title;
+  byId('description').textContent = description;
+  byId('panel').classList.toggle('wide', profile);
+  form.hidden = !submit;
+  byId('submit').textContent = submit || '';
+  const toggle = byId('switch');
+  toggle.hidden = !submit || mode === 'complete';
+  toggle.href = mode === 'login' ? '#register' : '#login';
+  toggle.textContent = mode === 'login' ? 'Register' : 'Log in';
+  byId('profile').hidden = !profile;
+  for (const control of byId('profile').querySelectorAll('input, select')) control.disabled = !profile;
+  byId('password-label').hidden = password.disabled = !needsPassword;
+  password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+  password.minLength = mode === 'register' ? 8 : 1;
+  password.value = '';
+  byId('hint').hidden = mode !== 'register';
+  byId('forgot').hidden = !['login', 'resend'].includes(mode);
+  byId('next').hidden = mode !== 'verify';
+  byId('logout').hidden = !verifiedUser;
+  email.readOnly = mode === 'complete';
+  if (verifiedUser) email.value = verifiedUser.email;
+  email.setCustomValidity('');
+  fullName.setCustomValidity('');
+  byId('heading').focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function route() {
+  const hash = location.hash.slice(1);
+  show(['register', 'reset', 'resend'].includes(hash) ? hash : 'login');
+}
+
+function pending() {
+  form.reset();
+  history.replaceState(null, '', '#verify');
+  show('verify');
+}
+
+function explain(error) {
+  switch (error.code) {
+    case 'auth/invalid-email': return domainHelp;
+    case 'auth/email-already-in-use': return 'This address already has an account. Log in or reset your password.';
+    case 'auth/weak-password':
+    case 'auth/password-does-not-meet-requirements': return 'Choose a password with at least 8 characters.';
+    case 'auth/user-not-found':
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password': return 'Check your UCD email and hackathon password, or reset your password.';
+    case 'auth/too-many-requests': return 'Too many attempts. Please wait a few minutes and try again.';
+    case 'auth/user-disabled': return 'This account has been disabled. Contact the organisers.';
+    default: return 'We couldn’t complete that step. Check your connection and try again.';
+  }
+}
+
+async function perform(action) {
+  if (busy) return;
+  busy = true;
+  byId('fields').disabled = byId('submit').disabled = byId('logout').disabled = true;
+  notify('Please wait…');
+  try {
+    await action();
+  } catch (error) {
+    if (!verifiedUser) await firebase.logout().catch(() => {});
+    notify(explain(error), true);
+  } finally {
+    byId('fields').disabled = byId('submit').disabled = byId('logout').disabled = false;
+    busy = false;
+  }
+}
+
+async function access(user) {
+  if (!user.emailVerified || !domain.test(user.email)) {
+    await firebase.logout();
+    pending();
+    return;
+  }
+  const complete = await firebase.enter(user);
+  verifiedUser = user;
+  form.reset();
+  history.replaceState(null, '', '#login');
+  show(complete ? 'ready' : 'complete');
+}
+
+function answers() {
+  const data = { name: fullName.value.trim(), workExperience: form.elements.workExperience.valueAsNumber };
+  for (const key of Object.keys(choices)) data[key] = form.elements[key].value;
+  return data;
+}
+
+async function submit() {
+  const address = email.value.trim().toLowerCase();
+  if (mode === 'reset') {
+    await firebase.reset(address);
+    history.replaceState(null, '', '#login');
+    show('login');
+    notify('If an account exists, check your UCD inbox for a password reset link.');
+    return;
+  }
+  if (mode === 'complete') {
+    await firebase.save(verifiedUser, answers());
+    await access(verifiedUser);
+    return;
+  }
+  const user = await firebase.authenticate(address, password.value, mode === 'register');
+  password.value = '';
+  if (user.emailVerified) return access(user);
+  if (mode === 'login') {
+    await firebase.logout();
+    pending();
+    return;
+  }
+  let warning;
+  try {
+    if (mode === 'register') {
+      try {
+        await firebase.save(user, answers());
+      } catch {
+        warning = 'Your account was created, but your answers weren’t saved. After verification, log in to finish registration.';
+      }
+    }
+    await firebase.sendLink(user);
+  } catch (error) {
+    warning = 'Your account exists, but we couldn’t send the email. Use “Resend verification email” to try again. ' + explain(error);
+  } finally {
+    await firebase.logout();
+  }
+  pending();
+  if (warning) notify(warning, true);
+}
+
+form.addEventListener('input', event => event.target.setCustomValidity(''));
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!domain.test(email.value.trim())) email.setCustomValidity(domainHelp);
+  if (!fullName.disabled && !fullName.value.trim()) fullName.setCustomValidity('Enter your full name.');
+  if (form.reportValidity()) perform(submit);
+});
+
+byId('logout').onclick = () => perform(async () => {
+  await firebase.logout();
+  verifiedUser = null;
+  form.reset();
+  history.replaceState(null, '', '#login');
+  show('login');
+});
+window.addEventListener('hashchange', () => {
+  if (!busy && !verifiedUser && firebase) route();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
+
+try {
+  firebase = await import('./firebase.mjs');
+  await perform(async () => {
+    route();
+    const user = await firebase.restore();
+    if (user) await access(user);
+  });
+} catch {
+  byId('description').textContent = 'Couldn’t load the sign-in service. Check your connection and reload this page.';
+}

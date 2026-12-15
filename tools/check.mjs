@@ -70,7 +70,7 @@ const todos = [...cfgSrc.matchAll(/^(.*?)\/\/\s*TODO.*$/gm)].map(m => {
   if (label) return `stat "${label[1]}"`;
   return line.trim().split(':')[0].replace(/[{'"]/g, '').trim() || '(line)';
 });
-const empties = ['registerUrl', 'start'].filter(k => !C[k]);
+const empties = ['start'].filter(k => !C[k]);
 console.log('');
 console.log(`Still to fill before launch: ${[...new Set([...todos, ...empties.map(k => k + ' (empty)')])].join(', ') || 'nothing'}`);
 console.log(bad ? `\n${bad} problem(s)` : '\nall checks passed');

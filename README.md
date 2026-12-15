@@ -10,7 +10,7 @@ https://konstantinosstouras.github.io/ucd-hackathon/).
 ## Editing the site
 
 Almost everything an organiser needs to change lives in **`config.js`**:
-the date, the venue, the registration link, the other
+the date, the venue, the other
 numbers, the partner logos, the contact address. Edit the value, commit, and
 the site republishes on its own within a minute or two.
 
@@ -18,7 +18,7 @@ the site republishes on its own within a minute or two.
 | --- | --- |
 | Date, venue, city | `dateLabel`, `venueLabel`, `venueFull`, `city` in `config.js` |
 | Countdown | `start` in `config.js` (ISO date with the Irish offset). Empty = hidden |
-| Register button | `registerUrl` in `config.js`. Empty = "Registration opens soon" |
+| Registration and login | `account.html`, `account.mjs`, `choices.mjs` and `firebase.mjs` |
 | The four number tiles | `stats` in `config.js` |
 | Partner logos | drop the file in `partners/`, add a line to `partners` in `config.js` |
 | Contact e-mail, social links | `contactEmail`, `linkedinUrl`, `instagramUrl` in `config.js` |
@@ -55,9 +55,7 @@ scrolled and closed.
 The site is published by GitHub Pages from the `main` branch, root folder
 (repository Settings, Pages, Source: "Deploy from a branch", branch `main`,
 folder `/ (root)`). Every push to `main` republishes it within a minute or
-two; the run appears under Actions as "pages build and deployment". Because
-the owner's user site carries the custom domain `www.stouras.com`, this
-project site is served under it automatically at `/ucd-hackathon/`.
+two; the run appears under Actions as "pages build and deployment".
 
 To move the site to its own domain later (for example `ucdhackathon.ie`):
 add a file named `CNAME` containing the bare domain, point the domain's DNS at
@@ -68,6 +66,42 @@ run `node tools/check.mjs`; it fails while the two disagree.
 
 ## Registration
 
-The Register button links to whatever `registerUrl` says. A Microsoft Form
-(UCD's own tool), a Google Form or an Eventbrite page all work. The page
-itself stores nothing and needs no backend.
+[Register](https://ucd-hackathon.github.io/account.html#register) and
+[log in](https://ucd-hackathon.github.io/account.html#login) use the
+dedicated Firebase project `ucd-hackathon`. Email/password is the only provider.
+The web configuration is public. Never put admin credentials in this repository.
+
+### Organiser view
+
+Open [Firestore](https://console.firebase.google.com/project/ucd-hackathon/firestore/databases/-default-/data)
+and select **registrations**. Each document is keyed by Firebase UID.
+Sort by **createdAt** for submissions. **confirmedAt** records the first verified
+login, so a blank value can also mean the person verified but hasn't returned yet.
+[Authentication](https://console.firebase.google.com/project/ucd-hackathon/authentication/users)
+shows account creation and sign-in activity. Use the registration collection for
+the participant roster. An Auth account alone does not grant access.
+
+Only a password account for the two UCD domains can submit a form for its own UID.
+Unverified users cannot read forms. A verified owner can read only their own
+record and set its confirmation timestamp once. A missing form can be completed
+at first verified login. Clients cannot list registrations or delete or edit answers.
+If adding participant content later, enforce verified access in its backend rules.
+Do not place private resources in the public GitHub Pages repository.
+
+### Testing and deployment
+
+The production site has no build step. For local tests use Node 22+, Java 21+
+and install test dependencies with
+`npm install --no-save --package-lock=false playwright firebase@12 @firebase/rules-unit-testing`.
+On Windows the tests use Chrome. On other platforms install Playwright Chromium.
+Run `node tools/check.mjs` and `node tools/smoke.mjs`, then
+
+```sh
+npx -y firebase-tools@latest emulators:exec --project demo-ucd-hackathon --only auth,firestore "node tools/rules-test.mjs && node tools/account-test.mjs"
+```
+
+The tests use synthetic addresses and a local emulator mailbox. Update the
+allowlists in `firestore.rules` alongside changes to `choices.mjs`. After testing,
+deploy the rules with
+`npx -y firebase-tools@latest deploy --only firestore:rules --project ucd-hackathon`.
+The GitHub Pages deployment is separate.

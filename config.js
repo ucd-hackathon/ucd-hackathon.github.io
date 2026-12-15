@@ -25,11 +25,6 @@ window.HACKATHON = {
   start: '',                           // TODO e.g. '2027-03-06T08:30:00+00:00'
   end: '',                             // TODO e.g. '2027-03-07T18:00:00+00:00'
 
-  /* Where "Register now" goes. A Microsoft Form (UCD's own tool), a Google
-     Form or Eventbrite link all work. While it is empty the buttons read
-     "Registration opens soon" and do nothing. */
-  registerUrl: '',                     // TODO
-
   /* The four tiles under "About". */
   stats: [],
 

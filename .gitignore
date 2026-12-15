@@ -1,2 +1,4 @@
 tools/shot-*.png
 node_modules/
+.firebase/
+*-debug.log*

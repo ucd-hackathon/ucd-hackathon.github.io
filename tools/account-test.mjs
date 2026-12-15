@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { choices } from '../choices.mjs';
+import { testSite } from './test-site.mjs';
+
+const project = 'demo-ucd-hackathon';
+const auth = 'http://127.0.0.1:19099';
+const mail = async email => {
+  const { oobCodes } = await (await fetch(auth + '/emulator/v1/projects/' + project + '/oobCodes')).json();
+  return oobCodes.filter(x => x.email === email);
+};
+const apply = async code => {
+  assert.equal(new URL(code.oobLink).hostname, '127.0.0.1');
+  const response = await fetch(auth + '/identitytoolkit.googleapis.com/v1/accounts:update?key=fake', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ oobCode: code.oobCode })
+  });
+  assert.equal(response.status, 200);
+};
+const records = async email => {
+  const endpoint = 'http://127.0.0.1:18080/v1/projects/' + project + '/databases/(default)/documents/registrations?pageSize=500';
+  const { documents = [] } = await (await fetch(endpoint, { headers: { Authorization: 'Bearer owner' } })).json();
+  return documents.filter(x => x.fields.email.stringValue === email).map(x => x.fields);
+};
+const { server, browser, url } = await testSite(true);
+const page = await browser.newPage();
+page.setDefaultTimeout(11000);
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('requestfailed', req => console.log('Request failed', req.url().split('?')[0], req.failure().errorText));
+await page.route(/https:\/\/(identitytoolkit|firestore|securetoken)\.googleapis\.com/, r => r.abort());
+const title = text => page.getByRole('heading', { name: text, exact: true }).waitFor();
+const fill = (name, value) => page.locator('[name="' + name + '"]').fill(value);
+const click = id => page.locator('#' + id).click();
+const alert = text => page.locator('#message').filter({ hasText: text }).waitFor();
+const pw = randomUUID();
+const login = async (email, password = pw) => {
+  await fill('email', email);
+  await fill('password', password);
+  await click('submit');
+};
+async function profile() {
+  await fill('name', 'Test Participant');
+  for (const [k,v] of Object.entries(choices)) {
+    const field = page.locator('[name="' + k + '"]');
+    assert.deepEqual(await field.locator('option').evaluateAll(all => all.slice(1).map(o => o.value)), v);
+    await field.selectOption(v.at(-1));
+  }
+  await fill('workExperience', '0');
+}
+try {
+  await page.goto(url + 'account.html#register');
+  await title('Register for the hackathon');
+  assert.equal(await page.locator('[name=studentId]').count(), 0);
+  for (const width of [320,375,640,899,920,1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  for (const suffix of ['ucdconnect.ie', 'ucd.ie']) {
+    const email = randomUUID() + '@' + suffix;
+    await title('Register for the hackathon');
+    await profile();
+    for (const invalid of ['x@example.com','a@ucd.ie.org','a@sub.ucd.ie']) {
+      await login(invalid);
+      assert(await page.locator('[name=email]:invalid').count());
+    }
+    await fill('workExperience', '0.5');
+    await login(email);
+    assert(await page.locator('[name=workExperience]:invalid').count());
+    await fill('workExperience', '50');
+    await login(email, 'short');
+    assert(await page.locator('[name=password]:invalid').count());
+    await login(email.toUpperCase());
+    await title('Check your inbox');
+    assert.equal((await mail(email)).length, 1);
+    const [saved] = await records(email);
+    assert(saved && saved.confirmedAt.nullValue === null);
+    assert.equal(saved.workExperience.integerValue, '50');
+    assert.equal(Object.keys(saved).length, 13);
+    await page.locator('#next .btn').click();
+    await login(email, 'wrong-pass');
+    await alert('Check your UCD email');
+    await login(email);
+    await title('Check your inbox');
+    await page.getByText('Resend verification email', { exact:true }).click();
+    await title('Resend verification');
+    await login(email);
+    await title('Check your inbox');
+    const codes = await mail(email);
+    assert.equal(codes.length, 2);
+    await apply(codes.at(-1));
+    await page.reload();
+    await title('Log in');
+    await login(email);
+    await title('You’re registered');
+    assert(await page.getByText(/January 2027/).isVisible());
+    assert(await page.locator('form').isHidden());
+    const [confirmed] = await records(email);
+    assert(confirmed.confirmedAt.timestampValue);
+    await page.reload();
+    await title('You’re registered');
+    await click('logout');
+    await title('Log in');
+    await page.reload();
+    await title('Log in');
+    await click('forgot');
+    await title('Reset password');
+    await fill('email', email);
+    await click('submit');
+    await alert('password reset link');
+    assert.equal((await mail(email)).at(-1).requestType, 'PASSWORD_RESET');
+    await click('switch');
+    await profile();
+    await login(email);
+    await alert('already has an account');
+    assert.deepEqual(await records(email), [confirmed]);
+    console.log(suffix + ' passed signup, blocked login, resend, verification, login, persistence, logout, reset and duplicate checks');
+  }
+  const interrupted = randomUUID() + '@ucd.ie';
+  const dbEndpoint = 'http://127.0.0.1:18080/**';
+  await page.route(dbEndpoint, r => r.fulfill({ status: 403, contentType: 'application/json',
+    body: JSON.stringify({error: {code:403,message:'Test interruption',status:'PERMISSION_DENIED'}}) }));
+  await login(interrupted);
+  await title('Check your inbox');
+  await alert('answers weren’t saved');
+  await page.unroute(dbEndpoint);
+  const [verification] = await mail(interrupted);
+  const handler = await browser.newPage();
+  assert.equal(new URL(verification.oobLink).hostname, '127.0.0.1');
+  const returnUrl = 'https://ucd-hackathon.github.io/account.html#login';
+  await handler.route('https://ucd-hackathon.github.io/account.html*', r => r.fulfill({ body: 'Test return page' }));
+  await handler.goto(verification.oobLink);
+  await handler.waitForURL(returnUrl);
+  await handler.close();
+  await page.locator('#next .btn').click();
+  await login(interrupted);
+  await title('Finish registration');
+  await profile();
+  await click('submit');
+  await title('You’re registered');
+  assert((await records(interrupted))[0].confirmedAt.timestampValue);
+  console.log('Verified email link in a different browser session and recovered an interrupted registration');
+  assert.deepEqual(errors, []);
+} catch (error) {
+  console.error('Screen:', await page.locator('h1').innerText(), await page.locator('#description').innerText(), await page.locator('#message').innerText(), errors);
+  throw error;
+} finally { await browser.close(); server.close(); }

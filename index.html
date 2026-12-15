@@ -39,7 +39,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=registration">
   <script src="config.js"></script>
 </head>
 <body>
@@ -67,7 +67,8 @@
       <a href="#program">Key dates</a>
       <a href="#team">The Team</a>
       <a href="#faqs">FAQs</a>
-      <a class="btn btn-primary btn-sm" data-register href="#register">Registration opens 6 January</a>
+      <a href="account.html#login">Log in</a>
+      <a class="btn btn-primary btn-sm" data-register href="account.html#register">Register</a>
     </nav>
   </div>
 </header>
@@ -84,8 +85,8 @@
       <h1>Build your own<br><span class="accent">AI agent.</span></h1>
       <p class="lede">Build your own AI agent at UCD Smurfit’s inaugural Agentic AI Hackathon. Open to UCD staff, faculty and students from any programme on the Smurfit campus.</p>
       <div class="actions">
-        <a class="btn btn-primary" data-register href="#register">Registration opens 6 January</a>
-        <a class="btn btn-ghost" href="#program">See the programme</a>
+        <a class="btn btn-primary" data-register href="account.html#register">Register</a>
+        <a class="btn btn-ghost" href="account.html#login">Log in</a>
       </div>
       <div class="countdown" id="countdown" hidden role="timer" aria-label="Time until the hackathon starts">
         <div class="cell"><div class="num" data-cd="days">0</div><div class="lab">days</div></div>
@@ -133,7 +134,7 @@
 
 <!-- ============================ PROGRAMME ============================ -->
 <section id="program" class="alt">
-<div class="wrap"><span class="eyebrow">Programme</span><h2>Key dates for 2027</h2><ul class="timeline"><li class="slot"><div class="time">6 January</div><div><h3>Registration opens</h3><p>Look out for the registration link on 6 January.</p></div></li>
+<div class="wrap"><span class="eyebrow">Programme</span><h2>Key dates for 2027</h2><ul class="timeline"><li class="slot"><div class="time">Open now</div><div><h3>Register for the hackathon</h3><p><a href="account.html#register">Create an account</a> with your UCD email and follow the verification link in your inbox. We’ll share more details in January.</p></div></li>
 <li class="slot"><div class="time">Late January</div><div><h3>Learn at your own pace</h3><p>Short recorded talks cover building an agent, choosing its data and testing whether you can trust its decisions. Revisit them as you build. <a href="#presenters">Meet the faculty presenters</a>.</p></div></li>
 <li class="slot"><div class="time">1 February</div><div><h3>The online challenge begins</h3><p>Design, test and submit your agent.</p></div></li>
 <li class="slot"><div class="time">Monday, 1 March</div><div><h3>Live final · 4–6 pm</h3><p>Join us at UCD Smurfit’s Blackrock campus. The finalists will show industry judges how their agents performed and explain their design choices. Stay for a fireside chat about how companies use AI and which skills employers look for, followed by the winner announcement.</p><h4 id="industry-judging-panel">Industry judging panel</h4><ul class="judge-list"><li><img src="presenters/john-panel.jpg" width="48" height="48" alt="" loading="lazy"><span><a target="_blank" rel="noopener" href="https://www.linkedin.com/in/john-shanahan-45730941/">John Shanahan</a> · Director, EMEA, OpenAI</span></li><li><img src="presenters/rohit-panel.jpg" width="48" height="48" alt="" loading="lazy"><span><a target="_blank" rel="noopener" href="https://topmate.io/rohit_dangi">Rohit Dangi</a> · Principal Product Manager, AI &amp; Data, Mastercard</span></li></ul></div></li></ul></div>
@@ -175,8 +176,9 @@
   <div class="wrap">
     <span class="eyebrow">Register</span>
     <h2>Ready to build your agent?</h2>
-    <p>Registration opens on 6 January 2027. We can’t wait to see what you build!</p>
-    <a class="btn btn-primary" data-register href="#register">Registration opens 6 January</a>
+    <p>Register with your UCD email and check your inbox to confirm your place.</p>
+    <a class="btn btn-primary" data-register href="account.html#register">Register</a>
+    <a class="btn btn-ghost" href="account.html#login">Log in</a>
     <p class="cta-links"><span>Questions? <a data-mail href="#">Write to the organisers</a></span><span>Want to sponsor? <a data-mail-partner href="#">Become a partner</a></span></p>
   </div>
 </section>
@@ -189,6 +191,6 @@
   </div>
 </footer>
 
-<script src="script.js"></script>
+<script src="script.js?v=registration"></script>
 </body>
 </html>
