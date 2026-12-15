@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { choices } from '../choices.mjs';
+import { choices, programmes, agentUses, exclusiveUses } from '../choices.mjs';
 import { testSite } from './test-site.mjs';
 
 const project = 'demo-ucd-hackathon';
@@ -46,6 +46,7 @@ async function profile() {
     await field.selectOption(v.at(-1));
   }
   await fill('workExperience', '0');
+  await page.locator('#exclusive input').first().check();
 }
 try {
   await page.goto(url + 'account.html#register');
@@ -54,14 +55,52 @@ try {
   assert.equal(await page.locator('[name=levelOfStudy]').count(), 0);
   const education = page.getByRole('combobox', { name: 'Highest completed education', exact: true });
   assert(await education.evaluate(el => el.required && el.validity.valueMissing));
+  const affiliation = page.locator('[name=ucdAffiliation]');
+  const type = page.locator('[name=programmeType]');
+  const course = page.locator('[name=programme]');
+  assert(await type.isHidden() && await type.isDisabled());
+  await affiliation.selectOption('Student');
+  assert(await type.evaluate(el => el.validity.valueMissing));
+  assert(await course.isHidden() && await course.isDisabled());
+  for (const [key, values] of Object.entries(programmes)) {
+    await type.selectOption(key);
+    assert(await course.evaluate(el => el.validity.valueMissing));
+    assert.deepEqual(await course.evaluate(el => [...el.options].slice(1).map(o => o.value)), values);
+    await course.selectOption(values[0]);
+  }
+  const uses = page.locator('#activities input');
+  const exclusive = page.locator('#exclusive input');
+  assert(await uses.first().evaluate(el => !el.checkValidity()));
+  await uses.first().check();
+  await uses.nth(1).check();
+  assert.equal(await page.locator('#uses :checked').count(), 2);
+  await exclusive.first().check();
+  await exclusive.last().check();
+  assert.equal(await page.locator('#uses :checked').count(), 1);
+  await uses.first().check();
+  assert.equal(await page.locator('#exclusive :checked').count(), 0);
+  await uses.first().uncheck();
+  assert(await uses.first().evaluate(el => !el.checkValidity()));
   for (const width of [320,375,640,899,920,1280]) {
     await page.setViewportSize({ width, height: 800 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  await affiliation.selectOption('Professional staff');
+  assert(await type.isHidden() && await course.isHidden());
+  assert.equal(await type.inputValue(), '');
+  assert.equal(await course.inputValue(), '');
   for (const suffix of ['ucdconnect.ie', 'ucd.ie']) {
     const email = randomUUID() + '@' + suffix;
     await title('Register for the hackathon');
     await profile();
+    const isStudent = suffix === 'ucdconnect.ie';
+    if (isStudent) {
+      await affiliation.selectOption('Student');
+      await type.selectOption('MSc');
+      await course.selectOption(programmes.MSc[0]);
+      await uses.first().check();
+      await uses.nth(1).check();
+    }
     const qualification = suffix === 'ucdconnect.ie' ? 'Secondary school' : 'Master’s degree (including MBA)';
     await education.selectOption(qualification);
     for (const invalid of ['x@example.com','a@ucd.ie.org','a@sub.ucd.ie']) {
@@ -82,7 +121,13 @@ try {
     assert.equal(saved.workExperience.integerValue, '50');
     assert.equal(saved.highestCompletedEducation.stringValue, qualification);
     assert(!('levelOfStudy' in saved));
-    assert.equal(Object.keys(saved).length, 13);
+    assert.equal(Object.keys(saved).length, isStudent ? 22 : 20);
+    assert.equal(saved.ucdAffiliation.stringValue, isStudent ? 'Student' : 'Other');
+    assert.equal(saved.programmeType?.stringValue, isStudent ? 'MSc' : undefined);
+    assert.equal(saved.programme?.stringValue, isStudent ? programmes.MSc[0] : undefined);
+    assert.equal(saved.ragBuildingExperience.stringValue, choices.ragBuildingExperience.at(-1));
+    assert.deepEqual(saved.agentUses.arrayValue.values.map(x => x.stringValue),
+      isStudent ? agentUses.slice(0,2) : [exclusiveUses[0]]);
     await page.locator('#next .btn').click();
     await login(email, 'wrong-pass');
     await alert('Check your UCD email');

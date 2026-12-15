@@ -1,4 +1,4 @@
-import { choices } from './choices.mjs?v=education';
+import { choices, programmes, agentUses, exclusiveUses } from './choices.mjs?v=programmes';
 
 const byId = id => document.getElementById(id);
 const form = byId('account');
@@ -9,11 +9,61 @@ const domainHelp = 'Enter a UCD email ending in @ucdconnect.ie or @ucd.ie.';
 const message = byId('message');
 let firebase, mode, busy = false, verifiedUser;
 
-for (const select of form.querySelectorAll('select')) {
-  select.add(new Option('Choose…', '', true, true));
+function setOptions(select, values) {
+  select.replaceChildren(new Option('Choose…', '', true, true));
   select.options[0].disabled = true;
-  for (const value of choices[select.name]) select.add(new Option(value, value));
+  for (const value of values) select.add(new Option(value, value));
 }
+for (const [name, values] of Object.entries(choices)) setOptions(form.elements[name], values);
+
+const { ucdAffiliation, programmeType, programme } = form.elements;
+setOptions(programmeType, Object.keys(programmes));
+function showFullProgramme() {
+  // Long selections can be truncated by the native picker on narrow phones.
+  byId('full-programme').textContent = programme.value.length > 23 ? programme.value : '';
+}
+programme.addEventListener('change', showFullProgramme);
+function syncProgramme() {
+  const student = ucdAffiliation.value === 'Student';
+  byId('student').hidden = !student;
+  if (!student) programmeType.value = '';
+  programmeType.disabled = !student || byId('profile').hidden;
+  const type = programmeType.value;
+  if (programme.dataset.type !== type) {
+    setOptions(programme, programmes[type] || []);
+    programme.dataset.type = type;
+  }
+  programme.closest('label').hidden = !type;
+  programme.disabled = !type || programmeType.disabled;
+  showFullProgramme();
+  byId('programme-label').textContent = ['PhD', 'MPhil'].includes(type)
+    ? 'Research area' : 'Current programme';
+}
+ucdAffiliation.addEventListener('change', syncProgramme);
+programmeType.addEventListener('change', syncProgramme);
+
+const uses = [...agentUses, ...exclusiveUses].map(value => {
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.name = 'agentUses';
+  box.value = value;
+  label.append(box, value);
+  byId(exclusiveUses.includes(value) ? 'exclusive' : 'activities').append(label);
+  return box;
+});
+
+function syncUses(changed) {
+  if (changed?.checked) {
+    for (const box of uses) {
+      if (box !== changed && (exclusiveUses.includes(changed.value) || exclusiveUses.includes(box.value))) {
+        box.checked = false;
+      }
+    }
+  }
+  uses[0].setCustomValidity(uses.some(box => box.checked) ? '' : 'Tick at least one answer about AI agent use.');
+}
+byId('uses').addEventListener('input', event => syncUses(event.target));
 
 const screens = {
   register: ['Register for the hackathon', 'All fields are required. We’ll send you a link to verify your UCD email.', 'Register'],
@@ -48,6 +98,8 @@ function show(next) {
   toggle.textContent = mode === 'login' ? 'Register' : 'Sign in';
   byId('profile').hidden = !profile;
   for (const control of byId('profile').querySelectorAll('input, select')) control.disabled = !profile;
+  syncProgramme();
+  syncUses();
   byId('password-label').hidden = password.disabled = !needsPassword;
   password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
   password.minLength = mode === 'register' ? 8 : 1;
@@ -124,6 +176,11 @@ async function access(user) {
 function answers() {
   const data = { name: fullName.value.trim(), workExperience: form.elements.workExperience.valueAsNumber };
   for (const key of Object.keys(choices)) data[key] = form.elements[key].value;
+  data.agentUses = uses.filter(box => box.checked).map(box => box.value);
+  if (data.ucdAffiliation === 'Student') {
+    data.programmeType = programmeType.value;
+    data.programme = programme.value;
+  }
   return data;
 }
 
@@ -168,7 +225,9 @@ async function submit() {
   if (warning) notify(warning, true);
 }
 
-form.addEventListener('input', event => event.target.setCustomValidity(''));
+form.addEventListener('input', event => {
+  if (event.target.type !== 'checkbox') event.target.setCustomValidity('');
+});
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (!domain.test(email.value.trim())) email.setCustomValidity(domainHelp);

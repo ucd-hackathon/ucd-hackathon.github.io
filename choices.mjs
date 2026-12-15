@@ -32,6 +32,7 @@ const COUNTRIES = [
 
 /* One entry per select on the registration form, keyed by its PROFILE field
    (so a caller can walk a stored profile without a lookup table). */
+const builds = ['Never', 'Once', '2–5 times', '6–10 times', 'More than 10 times'];
 export const choices = {
   age: ['18-24', '25-34', '35-44', '45-54', '55-64', '65+'],
   gender: ['Male', 'Female', 'Non-binary', 'Prefer not to say', 'Other'],
@@ -49,5 +50,69 @@ export const choices = {
     'Hospitality & Tourism', 'Insurance', 'Legal Services', 'Logistics & Transportation',
     'Marketing & Advertising', 'Non-profit & NGO', 'Technology & Software',
     'Telecommunications', 'Other'],
-  englishFluency: ['Native speaker', 'Fluent', 'Advanced', 'Intermediate', 'Basic']
+  englishFluency: ['Native speaker', 'Fluent', 'Advanced', 'Intermediate', 'Basic'],
+  ucdAffiliation: ['Student', 'Faculty', 'Professional staff', 'Researcher', 'Other'],
+  academicDiscipline: ['Business', 'Engineering', 'Computer Science', 'Science', 'Humanities',
+    'Social Sciences', 'Health Sciences', 'Other'],
+  programmingExperience: ['None', 'Beginner', 'Intermediate', 'Advanced', 'Expert'],
+  generativeAiUse: ['Never', 'Less than monthly', 'Monthly', 'Weekly', 'Daily', 'Multiple times daily'],
+  agentBuildingExperience: builds,
+  ragBuildingExperience: builds
+};
+
+export const agentUses = [
+  'Shopping online', 'Selling products to others', 'Researching a topic',
+  'Studying or practising skills', 'Writing or editing content', 'Coding or debugging',
+  'Analysing data', 'Managing email or calendars', 'Planning or booking travel',
+  'Automating work tasks', 'Other'
+];
+export const exclusiveUses = ['I haven’t used AI agents', 'I’m not sure whether I’ve used one'];
+
+// UCD Smurfit programme finder and Executive Development MSc pathways, December 2026.
+const researchAreas = ['Accounting', 'Banking and Finance', 'Industrial Relations and Human Resources',
+  'Management', 'Management Information Systems', 'Marketing', 'Other research area'];
+export const programmes = {
+  MSc: [
+    'MSc in Accounting and Financial Management',
+    'MSc in Aviation Finance',
+    'MSc in Biotherapeutics and Business',
+    'MSc in Biotechnology and Business',
+    'MSc in Business & Executive Coaching',
+    'MSc in Business (Leadership & Management Practice)',
+    'MSc in Business Analytics & Artificial Intelligence',
+    'MSc in Digital Innovation & AI',
+    'MSc in Digital Marketing',
+    'MSc in Finance',
+    'MSc in Financial Data Science',
+    'MSc in Food Business Strategy',
+    'MSc in Human Resource Management',
+    'MSc in International Business',
+    'MSc in International Law and Business',
+    'MSc in International Management / CEMS MIM',
+    'MSc in Management',
+    'MSc in Management Consultancy',
+    'MSc in Management Online',
+    'MSc in Marketing',
+    'MSc in Marketing and Retail Innovation',
+    'MSc in Marketing Practice',
+    'MSc in Project Management',
+    'MSc in Project Management Online (Part-Time)',
+    'MSc in Quantitative Finance',
+    'MSc in Strategic Management',
+    'MSc in Sustainable Finance',
+    'MSc in Sustainable Supply Chain Management',
+    'Other MSc'
+  ],
+  MBA: ['UCD Smurfit Full-Time MBA', 'Other MBA'],
+  'Executive MBA (EMBA)': ['UCD Smurfit Executive MBA', 'Other Executive MBA'],
+  MAcc: ['UCD Smurfit Master of Accounting', 'Other Master of Accounting'],
+  'Other master’s': ['MA', 'ME', 'LLM', 'Other master’s degree'],
+  PhD: researchAreas,
+  MPhil: researchAreas,
+  Undergraduate: ['BSc Business', 'Business & Law', 'Commerce', 'Commerce International',
+    'Economics & Finance', 'Other undergraduate programme'],
+  'Certificate or diploma': ['Graduate Certificate', 'Graduate Diploma', 'Professional Certificate',
+    'Professional Diploma', 'Other certificate or diploma'],
+  'Exchange or visiting': ['Undergraduate exchange', 'Postgraduate exchange', 'Visiting student', 'Other exchange'],
+  Other: ['Other taught programme', 'Other research programme', 'Other programme']
 };

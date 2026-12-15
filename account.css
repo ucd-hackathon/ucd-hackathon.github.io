@@ -30,6 +30,19 @@ main.panel p { text-align: left; color: var(--muted); line-height: 1.5; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .credentials, .answers { display: grid; gap: 14px 18px; }
 .answers { align-items: end; }
+.answers + .answers { margin-top: 14px; }
+#full-programme { display: none; }
+@media (max-width: 550px) {
+  #full-programme:not(:empty) { display: block; }
+}
+#rag-example { margin-top: -8px; }
+#uses { margin: 22px 0 16px; }
+#uses legend { font-size: .91rem; font-weight: 700; padding: 0; }
+#activities, #exclusive { display: grid; column-gap: 18px; }
+#activities { margin-top: 8px; }
+#exclusive { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+#uses label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 500; }
+#uses input { flex: none; width: 19px; height: 19px; padding: 0; margin: 0; accent-color: var(--navy); }
 label { min-width: 0; font-size: .91rem; font-weight: 700; }
 input, select {
   display: block; width: 100%; margin-top: 5px;
@@ -69,12 +82,15 @@ button:disabled { opacity: .6; cursor: wait; }
 #message.error { color: #942627; background: #fff0ef; }
 #message:empty { display: none; }
 @media (min-width: 640px) {
-  .wide .credentials, .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wide .credentials, .personal, .answers.pair, #activities, #exclusive { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #rag-example { grid-column: 2; }
+  .name { grid-column: span 2; }
   .wide .credentials:has([hidden]) { grid-template-columns: 1fr; }
 }
 @media (min-width: 900px) {
-  .answers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .name, .answers label:has([name="highestCompletedEducation"]) { grid-column: span 2; }
+  .answers, #activities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .personal { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .programme { grid-column: span 2; }
 }
 @media (max-width: 480px) {
   .brand-text .bottom { font-size: .82rem; }

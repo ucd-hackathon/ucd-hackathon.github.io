@@ -8,7 +8,7 @@
   <title>Account · UCD Smurfit Agentic AI Hackathon</title>
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="styles.css?v=account-actions">
-  <link rel="stylesheet" href="account.css?v=education">
+  <link rel="stylesheet" href="account.css?v=programmes">
 </head>
 <body>
   <header class="site-header">
@@ -43,17 +43,53 @@
         </div>
         <div id="profile" hidden>
           <h2>About you</h2>
-          <div class="answers">
+          <div class="answers personal">
             <label class="name">Full name<input name="name" autocomplete="name" maxlength="120" required></label>
             <label>Age<select name="age" required></select></label>
             <label>Gender<select name="gender" required></select></label>
+          </div>
+          <div class="answers">
             <label>Nationality (Country)<select name="nationality" required></select></label>
             <label>Country of residence<select name="country" required></select></label>
+            <label>English fluency<select name="englishFluency" required></select></label>
+          </div>
+          <h2>UCD and education</h2>
+          <div class="answers">
+            <label>UCD affiliation<select name="ucdAffiliation" required></select></label>
+            <label>Academic discipline<select name="academicDiscipline" required></select></label>
             <label>Highest completed education<select name="highestCompletedEducation" required></select></label>
+          </div>
+          <div class="answers" id="student" hidden>
+            <label>Current programme type<select name="programmeType" disabled required></select></label>
+            <label class="programme" hidden>
+              <span id="programme-label">Current programme</span>
+              <select name="programme" disabled required></select>
+              <small id="full-programme" aria-hidden="true"></small>
+            </label>
+          </div>
+          <h2>Work experience</h2>
+          <div class="answers">
             <label>Work experience (years)<input name="workExperience" type="number" inputmode="numeric" min="0" max="50" step="1" required></label>
             <label>Occupation<select name="occupation" required></select></label>
             <label>Industry<select name="industry" required></select></label>
-            <label>English fluency<select name="englishFluency" required></select></label>
+          </div>
+          <h2>Programming and AI experience</h2>
+          <div class="answers pair">
+            <label>Programming experience<select name="programmingExperience" required></select></label>
+            <label>Frequency of generative AI use<select name="generativeAiUse" required></select></label>
+          </div>
+          <fieldset id="uses" aria-describedby="agent-hint">
+            <legend>What have you used AI agents for? Tick all that apply.</legend>
+            <small id="agent-hint">An AI agent can take steps on your behalf, such as comparing prices across shops and adding an item to your basket.</small>
+            <div id="activities"></div>
+            <div id="exclusive"></div>
+          </fieldset>
+          <div class="answers pair">
+            <label>How many times have you built or helped build an AI agent?
+              <select name="agentBuildingExperience" required></select></label>
+            <label>How many times have you built or helped build a retrieval-augmented generation (RAG) system?
+              <select name="ragBuildingExperience" aria-describedby="rag-example" required></select></label>
+            <small id="rag-example">A RAG system might search course notes and use relevant passages to answer a student’s question.</small>
           </div>
         </div>
       </fieldset>
@@ -91,6 +127,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="account.mjs?v=education"></script>
+  <script type="module" src="account.mjs?v=programmes"></script>
 </body>
 </html>

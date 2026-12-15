@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { choices } from '../choices.mjs';
+import { choices, programmes, agentUses, exclusiveUses } from '../choices.mjs';
 const require = createRequire(import.meta.url);
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, setLogLevel } = require('firebase/firestore');
@@ -16,7 +16,8 @@ const pending = as(uid, false);
 const owner = as(uid, true);
 const other = as('other', true, 'other@ucdconnect.ie');
 const data = { email, name: 'Test Person', workExperience: 0, createdAt: serverTimestamp(),
-  confirmedAt: null, ...Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])) };
+  confirmedAt: null, ...Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])),
+  ucdAffiliation: 'Faculty', agentUses };
 const confirm = { confirmedAt: serverTimestamp() };
 let checks = 0;
 async function deny(op) { await assertFails(op); checks++; }
@@ -39,6 +40,27 @@ try {
     delete copy[key];
     await deny(setDoc(ref(pending), copy));
   }
+  const student = { ucdAffiliation:'Student' };
+  const programme = programmes.MSc[0];
+  for (const change of [student, {...student, programme}, {...student, programmeType:'MSc'},
+      {...student, programmeType:'MBA', programme}, {...student, programmeType:'Unknown', programme},
+      {...student, programmeType:'MSc', programme:'Unknown'}, {programme}, {programmeType:'MSc'},
+      {programme, programmeType:'MSc'}]) {
+    await deny(setDoc(ref(pending), { ...data, ...change }));
+  }
+  for (const bad of [[], 'Other', ['unknown'], [agentUses[0],agentUses[0]], exclusiveUses,
+      ...exclusiveUses.map(x => [x,agentUses[0]])]) {
+    await deny(setDoc(ref(pending), { ...data, agentUses:bad }));
+  }
+  let serial = 0;
+  for (const [programmeType, names] of Object.entries(programmes)) {
+    for (const programme of names) {
+      const key = uid + '-student-' + serial++;
+      const d = doc(as(key, false), 'registrations', key);
+      await allow(setDoc(d, { ...data, ...student, programmeType, programme,
+        agentUses:[exclusiveUses[serial % 2]] }));
+    }
+  }
   await allow(getDoc(ref(owner)));
   await allow(setDoc(ref(pending), data));
   for (const db of [pending, other, guest]) {
@@ -60,7 +82,17 @@ try {
     const key = uid + '-education-' + i;
     await allow(setDoc(doc(as(key, false), 'registrations', key), { ...data, highestCompletedEducation }));
   }
-  const previous = { ...data, levelOfStudy: 'Undergraduate' };
+  const earlier = { ...data };
+  for (const k of ['agentUses','ucdAffiliation','academicDiscipline','programmingExperience',
+      'generativeAiUse','agentBuildingExperience','ragBuildingExperience']) delete earlier[k];
+  const earlierId = uid + '-earlier';
+  const earlierRef = doc(as(earlierId, true), 'registrations', earlierId);
+  await deny(setDoc(earlierRef, { ...earlier, ...confirm }));
+  await env.withSecurityRulesDisabled(ctx =>
+    setDoc(doc(ctx.firestore(), 'registrations', earlierId), earlier));
+  await deny(updateDoc(earlierRef, { ...confirm, ucdAffiliation:'Student' }));
+  await allow(updateDoc(earlierRef, confirm));
+  const previous = { ...earlier, levelOfStudy: 'Undergraduate' };
   delete previous.highestCompletedEducation;
   const oldId = uid + '-previous';
   const oldRef = doc(as(oldId, true), 'registrations', oldId);

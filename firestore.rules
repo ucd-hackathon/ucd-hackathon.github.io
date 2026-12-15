@@ -20,10 +20,74 @@ service cloud.firestore {
         ? !('highestCompletedEducation' in data) && data.levelOfStudy in levelOfStudyOptions()
         : !('levelOfStudy' in data) && data.highestCompletedEducation in educationOptions();
     }
-    function valid(data, legacy) {
+    function validProgramme(data) {
+      let courses = {
+        "MSc": ["MSc in Accounting and Financial Management", "MSc in Aviation Finance",
+          "MSc in Biotherapeutics and Business", "MSc in Biotechnology and Business",
+          "MSc in Business & Executive Coaching", "MSc in Business (Leadership & Management Practice)",
+          "MSc in Business Analytics & Artificial Intelligence", "MSc in Digital Innovation & AI",
+          "MSc in Digital Marketing", "MSc in Finance",
+          "MSc in Financial Data Science", "MSc in Food Business Strategy",
+          "MSc in Human Resource Management", "MSc in International Business",
+          "MSc in International Law and Business", "MSc in International Management / CEMS MIM",
+          "MSc in Management", "MSc in Management Consultancy",
+          "MSc in Management Online", "MSc in Marketing",
+          "MSc in Marketing and Retail Innovation", "MSc in Marketing Practice",
+          "MSc in Project Management", "MSc in Project Management Online (Part-Time)",
+          "MSc in Quantitative Finance", "MSc in Strategic Management",
+          "MSc in Sustainable Finance", "MSc in Sustainable Supply Chain Management",
+          "Other MSc"],
+        "MBA": ["UCD Smurfit Full-Time MBA", "Other MBA"],
+        "Executive MBA (EMBA)": ["UCD Smurfit Executive MBA", "Other Executive MBA"],
+        "MAcc": ["UCD Smurfit Master of Accounting", "Other Master of Accounting"],
+        "Other master’s": ["MA", "ME", "LLM",
+          "Other master’s degree"],
+        "PhD": ["Accounting", "Banking and Finance", "Industrial Relations and Human Resources",
+          "Management", "Management Information Systems", "Marketing",
+          "Other research area"],
+        "MPhil": ["Accounting", "Banking and Finance", "Industrial Relations and Human Resources",
+          "Management", "Management Information Systems", "Marketing",
+          "Other research area"],
+        "Undergraduate": ["BSc Business", "Business & Law", "Commerce",
+          "Commerce International", "Economics & Finance", "Other undergraduate programme"],
+        "Certificate or diploma": ["Graduate Certificate", "Graduate Diploma", "Professional Certificate",
+          "Professional Diploma", "Other certificate or diploma"],
+        "Exchange or visiting": ["Undergraduate exchange", "Postgraduate exchange", "Visiting student",
+          "Other exchange"],
+        "Other": ["Other taught programme", "Other research programme", "Other programme"]
+      };
+      return data.programmeType in courses && data.programme in courses[data.programmeType];
+    }
+    function validUses(uses) {
+      return uses is list && uses.size() > 0 && uses.size() <= 11
+        && uses.toSet().size() == uses.size()
+        && (uses.hasOnly(["Shopping online", "Selling products to others", "Researching a topic",
+            "Studying or practising skills", "Writing or editing content", "Coding or debugging",
+            "Analysing data", "Managing email or calendars", "Planning or booking travel",
+            "Automating work tasks", "Other"]) ||
+          (uses.size() == 1 && uses[0] in ["I haven’t used AI agents", "I’m not sure whether I’ve used one"]));
+    }
+    function validProfile(data) {
+      return data.ucdAffiliation in ["Student", "Faculty", "Professional staff", "Researcher", "Other"]
+        && data.academicDiscipline in ["Business", "Engineering", "Computer Science", "Science", "Humanities",
+          "Social Sciences", "Health Sciences", "Other"]
+        && data.programmingExperience in ["None", "Beginner", "Intermediate", "Advanced", "Expert"]
+        && data.generativeAiUse in ["Never", "Less than monthly", "Monthly", "Weekly", "Daily",
+          "Multiple times daily"]
+        && data.agentBuildingExperience in ["Never", "Once", "2–5 times", "6–10 times", "More than 10 times"]
+        && data.ragBuildingExperience in ["Never", "Once", "2–5 times", "6–10 times", "More than 10 times"]
+        && validUses(data.agentUses)
+        && (data.ucdAffiliation == 'Student' ? validProgramme(data)
+            : !data.keys().hasAny(['programmeType', 'programme']));
+    }
+    function valid(data, legacy, extended) {
+      let newFields = ["ucdAffiliation", "academicDiscipline", "programmingExperience", "generativeAiUse",
+        "agentBuildingExperience", "ragBuildingExperience", "agentUses", "programmeType",
+        "programme"];
       return data.keys().hasOnly(['email','name','workExperience','createdAt','confirmedAt',
         'age','gender','nationality','country','levelOfStudy','highestCompletedEducation',
-        'occupation','industry','englishFluency'])
+        'occupation','industry','englishFluency'].concat(newFields))
+        && (extended ? validProfile(data) : !data.keys().hasAny(newFields))
         && data.email == request.auth.token.email
         && data.name is string && data.name.size() <= 120 && data.name.matches('.*[^\\s].*')
         && data.workExperience is int && data.workExperience >= 0 && data.workExperience <= 50
@@ -37,12 +101,12 @@ service cloud.firestore {
     match /registrations/{uid} {
       allow get: if isOwner(uid) && verified()
         && (resource == null || resource.data.email == request.auth.token.email);
-      allow create: if isOwner(uid) && valid(request.resource.data, false)
+      allow create: if isOwner(uid) && valid(request.resource.data, false, true)
         && request.resource.data.createdAt == request.time
         && (verified() ? request.resource.data.confirmedAt == request.time
                        : request.resource.data.confirmedAt == null);
       allow update: if isOwner(uid) && verified()
-        && valid(request.resource.data, 'levelOfStudy' in resource.data)
+        && valid(request.resource.data, 'levelOfStudy' in resource.data, 'ucdAffiliation' in resource.data)
         && resource.data.confirmedAt == null && request.resource.data.confirmedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedAt']);
     }
