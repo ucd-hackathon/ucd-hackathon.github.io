@@ -16,6 +16,14 @@ try {
   t(errors.length === 0, 'no script errors: ' + errors.join(' | '));
   t(await page.locator('#countdown').isHidden(), 'countdown hidden while start is empty');
   t(await page.locator('[data-register][href="account.html#register"]').count() === 3, 'all registration links are active');
+  t(await page.locator('.account-actions .btn-ghost[href="account.html#login"]').count() === 3, 'Sign in has its own button in all three groups');
+  for (const width of [1001, 1081, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    t(await page.locator('#nav').evaluate(nav =>
+      nav.getBoundingClientRect().right <= innerWidth &&
+      [...nav.querySelectorAll('a')].every(a => a.offsetHeight <= 48 && a.offsetHeight >= 40)
+    ), `${width}px: desktop navigation fits on one line`);
+  }
   t(await page.locator('#program .slot').count() === 4, 'four key dates');
   t(await page.locator('#partners-grid .band-group:first-child img').count() === 2, 'both partners shown');
   await page.click('.faq summary >> nth=0');
@@ -66,6 +74,10 @@ try {
     t(m.scroll <= m.vw && m.offscreen === 0, `${tag}: nothing wider than the screen (${m.offscreen} element(s) past the edge)`);
     t(m.cdRight <= m.vw - 8, `${tag}: countdown fits inside the gutter`);
     t(m.small.length === 0, `${tag}: standalone controls at least 40px tall ${m.small.join(', ')}`);
+    t(await page.locator('.hero .account-actions, .cta .account-actions').evaluateAll(groups =>
+      groups.every(group => group.firstElementChild.offsetTop === group.lastElementChild.offsetTop &&
+        group.lastElementChild.offsetHeight >= 44)
+    ), `${tag}: Register and Sign in fit side by side`);
     if (h > w) {
       t(m.h1Top < h * 0.45, `${tag}: headline in the top half of the first screen (${Math.round(m.h1Top)}px)`);
       if (h >= 640) t(m.regBottom <= h, `${tag}: Register button on the first screen (${Math.round(m.regBottom)}px)`);

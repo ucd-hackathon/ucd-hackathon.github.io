@@ -7,8 +7,8 @@
   <meta name="robots" content="noindex">
   <title>Account · UCD Smurfit Agentic AI Hackathon</title>
   <link rel="icon" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=registration">
-  <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="styles.css?v=account-actions">
+  <link rel="stylesheet" href="account.css?v=account-actions">
 </head>
 <body>
   <header class="site-header">
@@ -23,10 +23,10 @@
   <main class="panel" id="panel">
     <div class="intro">
       <h1 id="heading" tabindex="-1">Hackathon account</h1>
-      <a href="#login" id="switch" hidden>Log in</a>
+      <a href="#login" id="switch" hidden>Sign in</a>
     </div>
     <p id="description">Loading your account…</p>
-    <noscript>Enable JavaScript to register or log in.</noscript>
+    <noscript>Enable JavaScript to register or sign in.</noscript>
     <form id="account" hidden method="post">
       <fieldset id="fields">
         <legend class="skip">Account details</legend>
@@ -59,17 +59,17 @@
         </div>
       </fieldset>
       <div class="buttons">
-        <button class="btn btn-primary" id="submit" type="submit">Log in</button>
+        <button class="btn btn-primary" id="submit" type="submit">Sign in</button>
         <a id="forgot" href="#reset">Forgot password?</a>
       </div>
     </form>
     <div class="buttons" id="next" hidden>
-      <a class="btn btn-primary" href="#login">Log in</a>
+      <a class="btn btn-primary" href="#login">Sign in</a>
       <a href="#resend">Resend verification email</a>
     </div>
-    <button class="btn btn-dark" id="logout" hidden>Log out</button>
+    <button class="btn btn-dark" id="logout" hidden>Sign out</button>
     <p role="status" id="message" aria-live="polite"></p>
   </main>
-  <script type="module" src="account.mjs"></script>
+  <script type="module" src="account.mjs?v=account-actions"></script>
 </body>
 </html>

@@ -17,10 +17,10 @@ for (const select of form.querySelectorAll('select')) {
 
 const screens = {
   register: ['Register for the hackathon', 'All fields are required. We’ll send you a link to verify your UCD email.', 'Register'],
-  login: ['Log in', 'Use your UCD email and the password you created for the hackathon.', 'Log in'],
+  login: ['Sign in', 'Use your UCD email and the password you created for the hackathon.', 'Sign in'],
   reset: ['Reset password', 'Enter your UCD email to request a password reset link.', 'Send reset link'],
   resend: ['Resend verification', 'Enter your UCD email and hackathon password to request a fresh link.', 'Send verification email'],
-  verify: ['Check your inbox', 'Click the link in your UCD email, then return here to log in. If you’ve already verified your email, log in now. Check your spam folder if the message hasn’t arrived.'],
+  verify: ['Check your inbox', 'Click the link in your UCD email, then return here to sign in. If you’ve already verified your email, sign in now. Check your spam folder if the message hasn’t arrived.'],
   complete: ['Finish registration', 'Your email is verified. Complete all fields to save your registration.', 'Save registration'],
   ready: ['You’re registered', 'We’ll post more details here in January 2027.']
 };
@@ -45,7 +45,7 @@ function show(next) {
   const toggle = byId('switch');
   toggle.hidden = !submit || mode === 'complete';
   toggle.href = mode === 'login' ? '#register' : '#login';
-  toggle.textContent = mode === 'login' ? 'Register' : 'Log in';
+  toggle.textContent = mode === 'login' ? 'Register' : 'Sign in';
   byId('profile').hidden = !profile;
   for (const control of byId('profile').querySelectorAll('input, select')) control.disabled = !profile;
   byId('password-label').hidden = password.disabled = !needsPassword;
@@ -78,7 +78,7 @@ function pending() {
 function explain(error) {
   switch (error.code) {
     case 'auth/invalid-email': return domainHelp;
-    case 'auth/email-already-in-use': return 'This address already has an account. Log in or reset your password.';
+    case 'auth/email-already-in-use': return 'This address already has an account. Sign in or reset your password.';
     case 'auth/weak-password':
     case 'auth/password-does-not-meet-requirements': return 'Choose a password with at least 8 characters.';
     case 'auth/user-not-found':
@@ -153,7 +153,7 @@ async function submit() {
       try {
         await firebase.save(user, answers());
       } catch {
-        warning = 'Your account was created, but your answers weren’t saved. After verification, log in to finish registration.';
+        warning = 'Your account was created, but your answers weren’t saved. After verification, sign in to finish registration.';
       }
     }
     await firebase.sendLink(user);

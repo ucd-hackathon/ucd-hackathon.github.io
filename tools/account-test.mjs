@@ -89,7 +89,7 @@ try {
     assert.equal(codes.length, 2);
     await apply(codes.at(-1));
     await page.reload();
-    await title('Log in');
+    await title('Sign in');
     await login(email);
     await title('You’re registered');
     assert(await page.getByText(/January 2027/).isVisible());
@@ -99,9 +99,9 @@ try {
     await page.reload();
     await title('You’re registered');
     await click('logout');
-    await title('Log in');
+    await title('Sign in');
     await page.reload();
-    await title('Log in');
+    await title('Sign in');
     await click('forgot');
     await title('Reset password');
     await fill('email', email);

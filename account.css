@@ -17,7 +17,13 @@ body {
 .panel.wide { width: min(1020px, 100% - 32px); margin-top: 32px; }
 .intro, .buttons { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
 .intro { justify-content: space-between; margin-bottom: 8px; }
-h1 { font-size: clamp(1.55rem, 3vw, 2rem); margin: 0; outline: none; }
+h1 { font-size: clamp(1.55rem, 3vw, 2rem); margin: 0; }
+#heading:focus { outline: none; }
+#switch {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 9px 16px;
+  border: 1px solid #aebed1; border-radius: 10px; text-decoration: none; font-size: .94rem;
+}
+#switch:hover { background: var(--sky); border-color: var(--navy); }
 h2 { font-size: 1.15rem; margin: 20px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 main.panel p { text-align: left; color: var(--muted); line-height: 1.5; }
 .panel a:not(.btn) { font-weight: 700; padding-block: 9px; text-underline-offset: .2em; }
@@ -35,6 +41,8 @@ input:read-only { background: var(--mist); }
 small { display: block; margin-top: 5px; font-size: .82rem; font-weight: 400; color: var(--muted); }
 .privacy { margin: 18px 0 0; font-size: .86rem; }
 .buttons { margin-top: 22px; }
+.panel:not(.wide) .buttons { justify-content: center; }
+.panel:not(.wide) .buttons .btn { width: 100%; }
 button:disabled { opacity: .6; cursor: wait; }
 #logout { margin-top: 12px; }
 #message { margin: 18px 0 0; background: var(--sky); padding: 12px 16px; border-radius: 8px; color: var(--navy); }
