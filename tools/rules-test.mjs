@@ -56,5 +56,19 @@ try {
   await allow(getDoc(ref(owner)));
   const id = uid + '-recovered', addr = id + '@ucdconnect.ie';
   await allow(setDoc(doc(as(id,true,addr), 'registrations', id), { ...data, email:addr, workExperience:50, ...confirm }));
+  for (const [i, highestCompletedEducation] of choices.highestCompletedEducation.entries()) {
+    const key = uid + '-education-' + i;
+    await allow(setDoc(doc(as(key, false), 'registrations', key), { ...data, highestCompletedEducation }));
+  }
+  const previous = { ...data, levelOfStudy: 'Undergraduate' };
+  delete previous.highestCompletedEducation;
+  const oldId = uid + '-previous';
+  const oldRef = doc(as(oldId, true), 'registrations', oldId);
+  await deny(setDoc(oldRef, { ...previous, ...confirm }));
+  await deny(setDoc(oldRef, { ...data, ...previous, ...confirm }));
+  await env.withSecurityRulesDisabled(ctx =>
+    setDoc(doc(ctx.firestore(), 'registrations', oldId), previous));
+  await deny(updateDoc(oldRef, { ...confirm, levelOfStudy: 'MBA' }));
+  await allow(updateDoc(oldRef, confirm));
   console.log(checks + ' Firestore checks passed');
 } finally { await env.cleanup(); }

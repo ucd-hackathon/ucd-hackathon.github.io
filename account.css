@@ -29,6 +29,7 @@ main.panel p { text-align: left; color: var(--muted); line-height: 1.5; }
 .panel a:not(.btn) { font-weight: 700; padding-block: 9px; text-underline-offset: .2em; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .credentials, .answers { display: grid; gap: 14px 18px; }
+.answers { align-items: end; }
 label { min-width: 0; font-size: .91rem; font-weight: 700; }
 input, select {
   display: block; width: 100%; margin-top: 5px;
@@ -73,7 +74,7 @@ button:disabled { opacity: .6; cursor: wait; }
 }
 @media (min-width: 900px) {
   .answers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .name, .answers label:has([name="industry"]) { grid-column: span 2; }
+  .name, .answers label:has([name="highestCompletedEducation"]) { grid-column: span 2; }
 }
 @media (max-width: 480px) {
   .brand-text .bottom { font-size: .82rem; }

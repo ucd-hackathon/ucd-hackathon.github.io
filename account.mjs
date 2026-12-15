@@ -1,4 +1,4 @@
-import { choices } from './choices.mjs';
+import { choices } from './choices.mjs?v=education';
 
 const byId = id => document.getElementById(id);
 const form = byId('account');

@@ -1,4 +1,4 @@
-// Same option values and order as https://www.stouras.com/simulation/answers.js
+// Based on https://www.stouras.com/simulation/answers.js, with completed education for the hackathon.
 const COUNTRIES = [
   'Afghanistan', 'Albania', 'Algeria', 'Andorra', 'Angola', 'Antigua and Barbuda',
   'Argentina', 'Armenia', 'Australia', 'Austria', 'Azerbaijan', 'Bahamas', 'Bahrain',
@@ -37,7 +37,9 @@ export const choices = {
   gender: ['Male', 'Female', 'Non-binary', 'Prefer not to say', 'Other'],
   nationality: COUNTRIES,
   country: COUNTRIES,
-  levelOfStudy: ['Undergraduate', 'Postgraduate (Masters)', 'Postgraduate (PhD)', 'MBA', 'Other'],
+  highestCompletedEducation: ['Below secondary level', 'Secondary school',
+    'Certificate or diploma', 'Bachelor’s degree', 'Postgraduate certificate or diploma',
+    'Master’s degree (including MBA)', 'Doctorate (including PhD)', 'Other'],
   occupation: ['Student', 'Employed full-time', 'Employed part-time',
     'Self-employed', 'Unemployed', 'Retired', 'Other'],
   industry: ['Agriculture & Food', 'Banking & Financial Services',

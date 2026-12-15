@@ -51,6 +51,9 @@ try {
   await page.goto(url + 'account.html#register');
   await title('Register for the hackathon');
   assert.equal(await page.locator('[name=studentId]').count(), 0);
+  assert.equal(await page.locator('[name=levelOfStudy]').count(), 0);
+  const education = page.getByRole('combobox', { name: 'Highest completed education', exact: true });
+  assert(await education.evaluate(el => el.required && el.validity.valueMissing));
   for (const width of [320,375,640,899,920,1280]) {
     await page.setViewportSize({ width, height: 800 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -59,6 +62,8 @@ try {
     const email = randomUUID() + '@' + suffix;
     await title('Register for the hackathon');
     await profile();
+    const qualification = suffix === 'ucdconnect.ie' ? 'Secondary school' : 'Master’s degree (including MBA)';
+    await education.selectOption(qualification);
     for (const invalid of ['x@example.com','a@ucd.ie.org','a@sub.ucd.ie']) {
       await login(invalid);
       assert(await page.locator('[name=email]:invalid').count());
@@ -75,6 +80,8 @@ try {
     const [saved] = await records(email);
     assert(saved && saved.confirmedAt.nullValue === null);
     assert.equal(saved.workExperience.integerValue, '50');
+    assert.equal(saved.highestCompletedEducation.stringValue, qualification);
+    assert(!('levelOfStudy' in saved));
     assert.equal(Object.keys(saved).length, 13);
     await page.locator('#next .btn').click();
     await login(email, 'wrong-pass');

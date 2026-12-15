@@ -14,9 +14,16 @@ service cloud.firestore {
     function verified() {
       return request.auth.token.email_verified == true;
     }
-    function valid(data) {
+    // Older forms recorded current study. Preserve those answers at confirmation only.
+    function validEducation(data, legacy) {
+      return legacy
+        ? !('highestCompletedEducation' in data) && data.levelOfStudy in levelOfStudyOptions()
+        : !('levelOfStudy' in data) && data.highestCompletedEducation in educationOptions();
+    }
+    function valid(data, legacy) {
       return data.keys().hasOnly(['email','name','workExperience','createdAt','confirmedAt',
-        'age','gender','nationality','country','levelOfStudy','occupation','industry','englishFluency'])
+        'age','gender','nationality','country','levelOfStudy','highestCompletedEducation',
+        'occupation','industry','englishFluency'])
         && data.email == request.auth.token.email
         && data.name is string && data.name.size() <= 120 && data.name.matches('.*[^\\s].*')
         && data.workExperience is int && data.workExperience >= 0 && data.workExperience <= 50
@@ -24,17 +31,18 @@ service cloud.firestore {
         && (data.confirmedAt == null || data.confirmedAt is timestamp)
         && data.age in ageOptions() && data.gender in genderOptions()
         && data.nationality in nationalityOptions() && data.country in nationalityOptions()
-        && data.levelOfStudy in levelOfStudyOptions() && data.occupation in occupationOptions()
+        && validEducation(data, legacy) && data.occupation in occupationOptions()
         && data.industry in industryOptions() && data.englishFluency in englishFluencyOptions();
     }
     match /registrations/{uid} {
       allow get: if isOwner(uid) && verified()
         && (resource == null || resource.data.email == request.auth.token.email);
-      allow create: if isOwner(uid) && valid(request.resource.data)
+      allow create: if isOwner(uid) && valid(request.resource.data, false)
         && request.resource.data.createdAt == request.time
         && (verified() ? request.resource.data.confirmedAt == request.time
                        : request.resource.data.confirmedAt == null);
-      allow update: if isOwner(uid) && verified() && valid(request.resource.data)
+      allow update: if isOwner(uid) && verified()
+        && valid(request.resource.data, 'levelOfStudy' in resource.data)
         && resource.data.confirmedAt == null && request.resource.data.confirmedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedAt']);
     }
@@ -92,6 +100,12 @@ service cloud.firestore {
         "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan",
         "Vanuatu", "Vatican City", "Venezuela", "Vietnam", "Yemen",
         "Zambia", "Zimbabwe"
+      ];
+    }
+    function educationOptions() {
+      return [
+        "Below secondary level", "Secondary school", "Certificate or diploma", "Bachelor’s degree",
+        "Postgraduate certificate or diploma", "Master’s degree (including MBA)", "Doctorate (including PhD)", "Other"
       ];
     }
     function levelOfStudyOptions() {
