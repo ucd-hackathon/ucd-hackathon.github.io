@@ -55,7 +55,7 @@ function show(next) {
   byId('hint').hidden = mode !== 'register';
   byId('forgot').hidden = !['login', 'resend'].includes(mode);
   byId('next').hidden = mode !== 'verify';
-  byId('logout').hidden = !verifiedUser;
+  byId('account-controls').hidden = !verifiedUser;
   email.readOnly = mode === 'complete';
   if (verifiedUser) email.value = verifiedUser.email;
   email.setCustomValidity('');
@@ -94,6 +94,7 @@ async function perform(action) {
   if (busy) return;
   busy = true;
   byId('fields').disabled = byId('submit').disabled = byId('logout').disabled = true;
+  byId('delete-account').disabled = true;
   notify('Please wait…');
   try {
     await action();
@@ -102,6 +103,7 @@ async function perform(action) {
     notify(explain(error), true);
   } finally {
     byId('fields').disabled = byId('submit').disabled = byId('logout').disabled = false;
+    byId('delete-account').disabled = false;
     busy = false;
   }
 }
@@ -174,13 +176,59 @@ form.addEventListener('submit', event => {
   if (form.reportValidity()) perform(submit);
 });
 
-byId('logout').onclick = () => perform(async () => {
-  await firebase.logout();
+function signedOut() {
   verifiedUser = null;
   form.reset();
   history.replaceState(null, '', '#login');
   show('login');
+}
+byId('logout').onclick = () => perform(async () => {
+  await firebase.logout();
+  signedOut();
 });
+
+const dialog = byId('delete-dialog');
+const deletion = byId('delete-form');
+const currentPassword = byId('delete-password');
+const deletionError = byId('delete-error');
+const confirmDelete = byId('confirm-delete');
+byId('delete-account').onclick = () => {
+  if (busy || !verifiedUser) return;
+  byId('delete-email').textContent = verifiedUser.email;
+  dialog.showModal();
+};
+byId('cancel-delete').onclick = () => dialog.close();
+dialog.oncancel = event => {
+  if (busy) event.preventDefault();
+};
+dialog.onclose = () => {
+  deletion.reset();
+  deletionError.textContent = byId('delete-email').textContent = '';
+};
+deletion.onsubmit = async event => {
+  event.preventDefault();
+  if (busy || !dialog.open || !verifiedUser) return;
+  busy = true;
+  confirmDelete.disabled = byId('cancel-delete').disabled = currentPassword.disabled = true;
+  confirmDelete.textContent = 'Deleting…';
+  deletionError.textContent = '';
+  try {
+    await firebase.deleteAccount(verifiedUser, currentPassword.value);
+    dialog.close();
+    signedOut();
+    notify('Your hackathon account was deleted. The organisers have kept your submitted data.');
+  } catch (error) {
+    deletionError.textContent = ['auth/invalid-credential', 'auth/wrong-password'].includes(error.code)
+      ? 'Incorrect hackathon password. Your account is unchanged.'
+      : explain(error);
+  } finally {
+    currentPassword.value = '';
+    confirmDelete.disabled = byId('cancel-delete').disabled = currentPassword.disabled = false;
+    confirmDelete.textContent = 'Delete my account';
+    busy = false;
+    if (dialog.open) currentPassword.focus();
+  }
+};
 window.addEventListener('hashchange', () => {
   if (!busy && !verifiedUser && firebase) route();
 });
@@ -189,7 +237,7 @@ window.addEventListener('pageshow', event => {
 });
 
 try {
-  firebase = await import('./firebase.mjs');
+  firebase = await import('./firebase.mjs?v=account-removal');
   await perform(async () => {
     route();
     const user = await firebase.restore();

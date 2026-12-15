@@ -2,7 +2,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebas
 import {
   initializeAuth, browserSessionPersistence, inMemoryPersistence, setPersistence,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
-  sendEmailVerification, sendPasswordResetEmail
+  sendEmailVerification, sendPasswordResetEmail, EmailAuthProvider,
+  reauthenticateWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   getFirestore, doc, setDoc, runTransaction, serverTimestamp
@@ -22,6 +23,16 @@ const registration = user => doc(db, 'registrations', user.uid);
 
 export const logout = () => signOut(auth);
 export const reset = email => sendPasswordResetEmail(auth, email, link);
+
+// Remove only the authentication identity. Never delete or rewrite submitted data.
+export async function deleteAccount(user, password) {
+  if (!user || user !== auth.currentUser || !user.emailVerified) {
+    throw new Error('No current verified account');
+  }
+  const credential = EmailAuthProvider.credential(user.email, password);
+  await reauthenticateWithCredential(user, credential);
+  await deleteUser(user);
+}
 
 export async function restore() {
   await auth.authStateReady();

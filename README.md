@@ -85,6 +85,12 @@ Only a password account for the two UCD domains can submit a form for its own UI
 Unverified users cannot read forms. A verified owner can read only their own
 record and set its confirmation timestamp once. A missing form can be completed
 at first verified login. Clients cannot list registrations or delete or edit answers.
+Participants can delete their sign-in account after re-entering their password.
+This only removes the Firebase Authentication identity. The original form and any
+other submissions remain under the previous UID. Registering again with the same
+address creates a new UID. When counting active accounts, match registration
+document IDs to current Authentication UIDs instead of counting all retained forms.
+Keep account deletion separate from requests to erase personal data.
 If adding participant content later, enforce verified access in its backend rules.
 Do not place private resources in the public GitHub Pages repository.
 

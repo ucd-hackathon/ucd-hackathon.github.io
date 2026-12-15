@@ -8,7 +8,7 @@
   <title>Account · UCD Smurfit Agentic AI Hackathon</title>
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="styles.css?v=account-actions">
-  <link rel="stylesheet" href="account.css?v=account-actions">
+  <link rel="stylesheet" href="account.css?v=account-removal">
 </head>
 <body>
   <header class="site-header">
@@ -55,7 +55,6 @@
             <label>Industry<select name="industry" required></select></label>
             <label>English fluency<select name="englishFluency" required></select></label>
           </div>
-          <p class="privacy">The organisers use your details to manage hackathon registrations. Firebase stores your answers and handles your password separately.</p>
         </div>
       </fieldset>
       <div class="buttons">
@@ -67,9 +66,31 @@
       <a class="btn btn-primary" href="#login">Sign in</a>
       <a href="#resend">Resend verification email</a>
     </div>
-    <button class="btn btn-dark" id="logout" hidden>Sign out</button>
+    <div id="account-controls" hidden>
+      <button class="btn btn-dark" id="logout" type="button">Sign out</button>
+      <button id="delete-account" type="button" aria-haspopup="dialog">Delete account</button>
+    </div>
     <p role="status" id="message" aria-live="polite"></p>
   </main>
-  <script type="module" src="account.mjs?v=account-actions"></script>
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-effect">
+    <form id="delete-form" method="dialog">
+      <h2 id="delete-title">Delete your hackathon account?</h2>
+      <p id="delete-effect">You’ll lose access to the hackathon account for <strong id="delete-email"></strong>. This cannot be undone. Your UCD account is unaffected.</p>
+      <p><strong>The organisers will keep all your submissions</strong>, including your name, UCD email and registration answers.</p>
+      <label>Current hackathon password
+        <input id="delete-password" type="password" autocomplete="current-password" maxlength="4096" required>
+      </label>
+      <label class="acknowledge">
+        <input type="checkbox" required>
+        I understand that my submitted data will be kept.
+      </label>
+      <p id="delete-error" role="alert"></p>
+      <div class="buttons">
+        <button class="btn" type="button" id="cancel-delete" autofocus>Cancel</button>
+        <button class="btn" type="submit" id="confirm-delete">Delete my account</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="account.mjs?v=account-removal"></script>
 </body>
 </html>
