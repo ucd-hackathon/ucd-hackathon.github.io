@@ -29,7 +29,14 @@ const inconsistent = automatic.flatMap(pair => choices.agentAutonomy
   .map(answer => ({ ...pair, agentAutonomy: answer })));
 const data = { email, aiTraining, workExperience: 0, createdAt: serverTimestamp(),
   confirmedAt: null, ...Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])),
-  ucdAffiliation: 'Faculty', agentUses, agentAutonomy: 'Gathering information only' };
+  ucdAffiliation: 'Faculty', aiFluency:choices.aiFluency[1], agentUses, agentAutonomy: 'Gathering information only' };
+const noTools = { ...automatic[0], aiFluency:choices.aiFluency[0] };
+inconsistent.push(
+  {...automatic[0], agentBuildingExperience:'Once'},
+  {agentAutonomy:automatic[0].agentAutonomy},
+  {...noTools, generativeAiUse:'Monthly'},
+  {aiFluency:choices.aiFluency[0]}
+);
 const confirm = { confirmedAt: serverTimestamp() };
 let checks = 0;
 async function deny(op) { await assertFails(op); checks++; }
@@ -64,7 +71,9 @@ try {
     for (const [i, answer] of choices[field].entries()) {
       const key = uid + '-' + field + i;
       await allow(setDoc(doc(as(key, false), 'registrations', key),
-        { ...data, [field]:answer, aiTraining:['None'] }));
+        { ...data, ...(field === 'aiFluency' && i === 0 ? noTools : {}),
+          ...(field === 'agentAutonomy' && i === 0 ? automatic[0] : {}),
+          [field]:answer, aiTraining:['None'] }));
     }
   }
   const student = { ucdAffiliation:'Student' };
@@ -121,6 +130,9 @@ try {
   await deny(setDoc(doc(owner, 'other', uid), data));
   for (const key of Object.keys(data)) await deny(updateDoc(ref(owner), {[key]:deleteField()}));
   for (const change of inconsistent) await deny(updateDoc(ref(owner), change));
+  await allow(updateDoc(ref(owner), {...automatic[1], agentBuildingExperience:'Once'}));
+  await allow(updateDoc(ref(owner), {...noTools, agentBuildingExperience:'Never'}));
+  await allow(updateDoc(ref(owner), {aiFluency:data.aiFluency}));
   for (const pair of automatic) await allow(updateDoc(ref(owner), pair));
   await deny(updateDoc(ref(owner), {agentAutonomy:'Recommending decisions'}));
   await allow(updateDoc(ref(owner), {agentUses, agentAutonomy:data.agentAutonomy}));

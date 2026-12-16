@@ -78,23 +78,57 @@ function checklist(id, name, options, exclusive) {
 const uses = checklist('uses', 'agentUses', agentUses, exclusiveUses);
 const training = checklist('training', 'aiTraining', aiTraining, ['None']);
 
-const autonomy = form.elements.agentAutonomy;
+const { occupation, aiFluency, generativeAiUse, agentAutonomy, agentBuildingExperience } = form.elements;
 const [noAgentUse, unsureAgentUse] = exclusiveUses;
-const automaticAnswers = new Map([
-  [noAgentUse, 'I have never used an AI agent'],
-  [unsureAgentUse, 'I am unsure']
-]);
-let autoSelected = false;
-function syncAutonomy() {
-  const answer = automaticAnswers.get(uses.selected()[0]);
-  autonomy.disabled = !!answer || byId('profile').hidden;
-  if (answer || autoSelected) {
-    autonomy.value = answer ?? '';
-    autoSelected = !!answer;
-    autonomy.dispatchEvent(new Event('change'));
-  }
+const [neverUsedAgent] = choices.agentAutonomy;
+const automatic = new Set();
+
+// Clear only defaults supplied by the form when their source answer changes.
+function pair(select, value, editable = false) {
+  select.disabled = byId('profile').hidden || (!!value && !editable);
+  if (value) {
+    if (editable && select.value && !automatic.has(select)) return;
+    automatic.add(select);
+  } else if (!automatic.delete(select)) return;
+  select.value = value || '';
 }
-byId('uses').addEventListener('change', syncAutonomy);
+
+function syncExperience() {
+  pair(occupation, ucdAffiliation.value === 'Student' ? 'Student' : '', true);
+  const noTools = aiFluency.value === choices.aiFluency[0];
+  pair(generativeAiUse, noTools ? 'Never' : '');
+  const group = byId('uses');
+  group.disabled = noTools;
+  byId('fluency-note').hidden = !noTools;
+  if (noTools && !uses.selected().includes(noAgentUse)) {
+    uses.restore([noAgentUse]);
+    automatic.add(group);
+  } else if (!noTools && automatic.delete(group)) {
+    uses.restore([]);
+  }
+  uses.validate();
+
+  const [use] = uses.selected();
+  const none = use === noAgentUse;
+  const unsure = use === unsureAgentUse;
+  const activity = !!use && !none && !unsure;
+  agentAutonomy.options[1].disabled = activity;
+  if (activity && agentAutonomy.value === neverUsedAgent) agentAutonomy.value = '';
+  pair(agentAutonomy, none ? neverUsedAgent : unsure ? 'I am unsure' : '');
+  pair(agentBuildingExperience, none ? 'Never' : '');
+  notes.forEach(refresh => refresh());
+}
+occupation.addEventListener('change', () => automatic.delete(occupation));
+ucdAffiliation.addEventListener('change', syncExperience);
+aiFluency.addEventListener('change', syncExperience);
+byId('uses').addEventListener('change', syncExperience);
+agentAutonomy.addEventListener('change', () => {
+  if (agentAutonomy.value === neverUsedAgent) {
+    uses.restore([noAgentUse]);
+    syncExperience();
+  }
+});
+form.addEventListener('reset', () => automatic.clear());
 
 // Show the full selection when a native dropdown is too narrow for the answer.
 const longAnswers = ['negotiationExperience', 'decisionRules', 'aiFluency', 'agentAutonomy'];
@@ -163,10 +197,8 @@ function show(next) {
   byId('profile').hidden = !profile;
   for (const control of byId('profile').querySelectorAll('input, select')) control.disabled = !profile;
   syncProgramme();
-  syncAutonomy();
-  uses.validate();
+  syncExperience();
   training.validate();
-  notes.forEach(refresh => refresh());
   byId('password-label').hidden = password.disabled = !needsPassword;
   password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
   password.minLength = mode === 'register' ? 8 : 1;
@@ -235,7 +267,7 @@ function populate(data) {
   programme.value = data.programme ?? '';
   uses.restore(data.agentUses);
   training.restore(data.aiTraining);
-  autoSelected = false;
+  automatic.clear();
 }
 
 async function access(user) {

@@ -123,10 +123,21 @@ try {
   const uses = page.locator('#activities input');
   const exclusive = page.locator('#exclusive input');
   const autonomy = page.locator('[name=agentAutonomy]');
+  const builds = page.locator('[name=agentBuildingExperience]');
+  const rag = page.locator('[name=ragBuildingExperience]');
+  const fluency = page.locator('[name=aiFluency]');
+  const frequency = page.locator('[name=generativeAiUse]');
+  const occupation = page.locator('[name=occupation]');
+  assert.equal(await occupation.inputValue(), 'Student');
+  await occupation.selectOption('Employed part-time');
   const neverUsed = 'I have never used an AI agent';
   const noUse = page.getByRole('checkbox', { name: 'I haven’t used AI agents', exact: true });
   const unsure = page.getByRole('checkbox', { name: 'I’m not sure whether I’ve used one', exact: true });
+  await builds.selectOption('Once');
+  await rag.selectOption('2–5 times');
   await unsure.check();
+  assert.equal(await builds.inputValue(), 'Once');
+  assert(await builds.isEnabled());
   assert.equal(await autonomy.inputValue(), 'I am unsure');
   assert(await autonomy.isDisabled());
   await unsure.uncheck();
@@ -135,6 +146,21 @@ try {
   await noUse.check();
   assert.equal(await autonomy.inputValue(), neverUsed);
   assert(await autonomy.isDisabled());
+  assert.equal(await builds.inputValue(), 'Never');
+  assert(await builds.isDisabled());
+  assert.equal(await rag.inputValue(), '2–5 times');
+  await noUse.uncheck();
+  assert(await builds.evaluate(el => !el.disabled && el.validity.valueMissing));
+  await fluency.selectOption(choices.aiFluency[0]);
+  assert(await noUse.isChecked() && await noUse.isDisabled());
+  assert.equal(await frequency.inputValue(), 'Never');
+  assert(await frequency.isDisabled());
+  assert.equal(await builds.inputValue(), 'Never');
+  await fluency.selectOption(choices.aiFluency[1]);
+  assert(await frequency.evaluate(el => !el.disabled && el.validity.valueMissing));
+  assert(!await noUse.isChecked());
+  await autonomy.selectOption(neverUsed);
+  assert(await noUse.isChecked());
   await noUse.uncheck();
   assert(await autonomy.isEnabled());
   assert(await autonomy.evaluate(el => el.validity.valueMissing));
@@ -144,11 +170,13 @@ try {
   await uses.nth(1).check();
   assert.equal(await autonomy.inputValue(), 'Recommending decisions');
   assert.equal(await page.locator('#uses :checked').count(), 2);
+  assert(await autonomy.evaluate(el => el.options[1].disabled));
   await exclusive.first().check();
   assert.equal(await autonomy.inputValue(), neverUsed);
   await unsure.check();
   assert.equal(await autonomy.inputValue(), 'I am unsure');
   assert(await autonomy.isDisabled());
+  assert(await builds.evaluate(el => !el.disabled && el.validity.valueMissing));
   assert.equal(await page.locator('#uses :checked').count(), 1);
   await uses.first().check();
   assert(await autonomy.evaluate(el => !el.disabled && el.validity.valueMissing));
@@ -160,6 +188,7 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   await affiliation.selectOption('Professional staff');
+  assert.equal(await occupation.inputValue(), 'Employed part-time');
   assert(await type.isHidden() && await course.isHidden());
   assert.equal(await type.inputValue(), '');
   assert.equal(await course.inputValue(), '');
@@ -175,6 +204,7 @@ try {
       await uses.first().check();
       assert.equal(await autonomy.inputValue(), '');
       await autonomy.selectOption('Gathering information only');
+      await builds.selectOption('Once');
       await uses.nth(1).check();
       await training.first().check();
       await training.nth(1).check();
@@ -203,6 +233,7 @@ try {
     assert(!('name' in saved) && !('academicDiscipline' in saved));
     assert.deepEqual(saved.aiTraining.arrayValue.values.map(x => x.stringValue),
       isStudent ? aiTraining.slice(0,2) : ['None']);
+    assert.equal(saved.agentBuildingExperience.stringValue, isStudent ? 'Once' : 'Never');
     assert.equal(saved.agentAutonomy.stringValue, isStudent ? 'Gathering information only' : neverUsed);
     for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency"]) {
       assert.equal(saved[field].stringValue, choices[field].at(-1));
@@ -257,6 +288,8 @@ try {
     assert.equal(await education.inputValue(), qualification);
     assert.equal(await autonomy.inputValue(), confirmed.agentAutonomy.stringValue);
     assert.equal(await autonomy.isDisabled(), !isStudent);
+    assert.equal(await builds.isDisabled(), !isStudent);
+    assert.equal(await builds.inputValue(), confirmed.agentBuildingExperience.stringValue);
     assert.equal(await page.locator('#training :checked').count(), isStudent ? 2 : 1);
     assert.equal(await page.locator('#uses :checked').count(), isStudent ? 2 : 1);
     if (isStudent) assert.equal(await course.inputValue(), programmes.MSc[0]);
@@ -339,6 +372,7 @@ try {
   await title('Finish registration');
   await profile();
   await unsure.check();
+  await builds.selectOption('Never');
   await click('submit');
   await title('You’re registered');
   const [recovered] = await records(interrupted);

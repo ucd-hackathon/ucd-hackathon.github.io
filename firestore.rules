@@ -59,15 +59,15 @@ service cloud.firestore {
       return data.programmeType is string && data.programmeType in courses
         && data.programme in courses[data.programmeType];
     }
-    function validUses(uses, authority) {
+    function validUses(uses, authority, builds) {
       return uses is list && uses.size() > 0 && uses.size() <= 11
         && uses.toSet().size() == uses.size()
-        && (uses.hasOnly(["Shopping online", "Selling products to others", "Researching a topic",
+        && ((authority != "I have never used an AI agent" && uses.hasOnly(["Shopping online", "Selling products to others", "Researching a topic",
             "Studying or practising skills", "Writing or editing content", "Coding or debugging",
             "Analysing data", "Managing email or calendars", "Planning or booking travel",
-            "Automating work tasks", "Other"]) ||
-          // The form derives authority for these two mutually exclusive answers.
-          (uses == ["I haven’t used AI agents"] && authority == "I have never used an AI agent") ||
+            "Automating work tasks", "Other"])) ||
+          // No use also fixes the build count. Uncertain use leaves that question open.
+          (uses == ["I haven’t used AI agents"] && authority == "I have never used an AI agent" && builds == "Never") ||
           (uses == ["I’m not sure whether I’ve used one"] && authority == "I am unsure"));
     }
     function validTraining(training) {
@@ -122,7 +122,9 @@ service cloud.firestore {
         && data.generativeAiUse in ["Never", "Less than monthly", "Monthly", "Weekly", "Daily",
           "Multiple times daily"]
         && data.agentBuildingExperience in counts && data.ragBuildingExperience in counts
-        && validUses(data.agentUses, data.agentAutonomy)
+        && validUses(data.agentUses, data.agentAutonomy, data.agentBuildingExperience)
+        && (data.aiFluency != "None — I have never used AI tools"
+            || (data.generativeAiUse == "Never" && data.agentUses == ["I haven’t used AI agents"]))
         && (data.ucdAffiliation == 'Student' ? validProgramme(data)
             : !data.keys().hasAny(['programmeType', 'programme']));
     }
