@@ -74,7 +74,8 @@ The web configuration is public. Never put admin credentials in this repository.
 Login lasts for the current tab by default. Ticking **Stay logged in until you logout**
 keeps the session in that browser across visits. Use this only on a trusted device.
 Firebase saves the session only after email verification and registration are complete.
-Choose **Logout** on the account page to end the session.
+Use **My Profile** to edit your registration, open a feedback email addressed to
+the organisers, or log out. Both pages use the menu in `profile-menu.mjs`.
 
 ### Organiser view
 
@@ -89,7 +90,8 @@ the participant roster. An Auth account alone does not grant access.
 Only a password account for the two UCD domains can submit a form for its own UID.
 Unverified users cannot read forms. A verified owner can read only their own
 record and set its confirmation timestamp once. A missing form can be completed
-at first verified login. Clients cannot list registrations or delete or edit answers.
+at first verified login. Verified owners can edit their own confirmed answers.
+Email, timestamps and retired fields remain unchanged. Clients cannot list or delete registrations.
 Participants can delete their login account after re-entering their password.
 This only removes the Firebase Authentication identity. The original form and any
 other submissions remain under the previous UID. Registering again with the same

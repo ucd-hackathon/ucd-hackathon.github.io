@@ -139,6 +139,43 @@ p { margin: 0 0 1em; }
   .nav .account-actions { padding-top: 8px; }
 }
 
+/* Account disclosure shared by the homepage and account screens. */
+.nav .account-actions[hidden], body:not(.logged-in) .registration-link,
+.logged-in main .account-actions > :not(.registration-link),
+.logged-in .cta .eyebrow, .logged-in .cta h2 + p { display: none; }
+.profile-menu { position: relative; margin-left: 14px; }
+.profile-menu summary { list-style: none; min-width: 154px; }
+.profile-menu summary::-webkit-details-marker { display: none; }
+.profile-menu summary::after {
+  mask: none; background: none; width: 8px; height: 8px; margin: -4px 2px 0 8px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.profile-menu[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+.profile-dropdown {
+  position: absolute; top: calc(100% + 10px); right: 0; width: 310px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 16px; background: white;
+  box-shadow: 0 14px 36px rgba(0, 24, 50, .2); color: var(--navy-ink);
+}
+.profile-identity {
+  padding: 12px 14px; margin-bottom: 4px; border-radius: 10px;
+  background: var(--mist); color: var(--muted); font-size: .82rem;
+}
+.profile-identity strong { display: block; font-size: .94rem; color: var(--navy-ink); overflow-wrap: anywhere; }
+.nav .profile-dropdown a:not(.btn), .nav .profile-dropdown button {
+  display: flex; width: 100%; align-items: center; padding: 12px 14px; min-height: 46px;
+  text-align: left; font: 700 .94rem/1.45 var(--font); color: var(--navy);
+  background: white; border: 0; border-radius: 8px; cursor: pointer;
+}
+.nav .profile-dropdown button { color: #982723; border-top: 1px solid var(--line); }
+.nav .profile-dropdown :is(a:not(.btn),button):is(:hover,:focus-visible) {
+  background: var(--sky); color: var(--navy-ink);
+}
+@media (max-width: 1000px) {
+  .profile-menu { margin: 10px 0 0; }
+  .profile-menu summary { width: 100%; }
+  .profile-dropdown { position: static; width: 100%; margin-top: 8px; }
+}
+
 /* ---------- hero ---------- */
 .hero {
   position: relative; color: var(--white); overflow: hidden;

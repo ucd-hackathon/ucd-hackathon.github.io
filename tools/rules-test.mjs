@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from '../choices.mjs';
 const require = createRequire(import.meta.url);
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, setLogLevel } = require('firebase/firestore');
+const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, setLogLevel } = require('firebase/firestore');
 setLogLevel('silent');
 const env = await initializeTestEnvironment({ projectId: 'demo-ucd-hackathon', firestore: { host: '127.0.0.1', port: 18080 } });
 const uid = 'test-' + Date.now();
@@ -83,6 +83,19 @@ try {
   }
   await deny(setDoc(doc(owner, 'registrations', uid, 'extra', 'test'), data));
   await allow(updateDoc(ref(owner), confirm));
+  const edit = {workExperience: 5};
+  await allow(updateDoc(ref(owner), edit));
+  for (const db of [pending, other, guest, as(uid,true,'different@ucd.ie')]) {
+    await deny(updateDoc(ref(db), {workExperience: 6}));
+  }
+  for (const change of [{admin:true},{name:'New'},{email:'different@ucd.ie'}, {confirmedAt:null},
+    {createdAt:serverTimestamp()}, {workExperience:51}, {age:deleteField()}, {agentUses:[]},
+    {aiTraining:['None',aiTraining[0]]}, student, {programme:'Unknown'}]) {
+    await deny(updateDoc(ref(owner), change));
+  }
+  await allow(updateDoc(ref(owner), {...student, programmeType:'MSc', programme}));
+  await deny(updateDoc(ref(owner), {ucdAffiliation:'Faculty'}));
+  await allow(updateDoc(ref(owner), {ucdAffiliation:'Faculty', programme:deleteField(), programmeType:deleteField()}));
   await deny(updateDoc(ref(owner), confirm));
   await deny(deleteDoc(ref(owner)));
   await allow(getDoc(ref(owner)));
@@ -102,6 +115,10 @@ try {
   await deny(updateDoc(olderRef, { ...confirm, name:'Changed' }));
   await deny(updateDoc(doc(as(olderId,true,'other@ucd.ie'), 'registrations', olderId), confirm));
   await allow(updateDoc(olderRef, confirm));
+  const {email: ignoredEmail, createdAt, confirmedAt, ...currentAnswers} = data;
+  await allow(updateDoc(olderRef, currentAnswers));
+  await deny(updateDoc(olderRef, {name:deleteField()}));
+  await deny(updateDoc(olderRef, {academicDiscipline:'Changed'}));
   const earlier = { ...older };
   for (const k of ['agentUses','ucdAffiliation','academicDiscipline','programmingExperience',
       'generativeAiUse','agentBuildingExperience','ragBuildingExperience']) delete earlier[k];

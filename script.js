@@ -123,7 +123,9 @@
       toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     };
     toggle.addEventListener('click', function () { setOpen(!nav.classList.contains('open')); });
-    $$('a', nav).forEach(function (a) { a.addEventListener('click', function () { setOpen(false); }); });
+    nav.addEventListener('click', function (e) {
+      if (e.target.closest('a,button')) setOpen(false);
+    });
     // a tap anywhere outside the header, or Escape, closes the menu
     document.addEventListener('click', function (e) {
       if (nav.classList.contains('open') && !e.target.closest('.site-header')) setOpen(false);

@@ -78,6 +78,8 @@ input:focus, select:focus { outline: 2px solid var(--navy); outline-offset: 1px;
 input:read-only { background: var(--mist); }
 small { display: block; margin-top: 5px; font-size: .82rem; font-weight: 400; color: var(--muted); }
 .buttons { margin-top: 22px; }
+#cancel-edit { min-width: 80px; text-align: center; }
+.panel.wide:has(#cancel-edit:not([hidden])) #email-hint { display: none; }
 .panel:not(.wide) .buttons { justify-content: center; }
 .panel:not(.wide) .buttons .btn { width: 100%; }
 button:disabled { opacity: .6; cursor: wait; }

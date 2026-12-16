@@ -39,7 +39,7 @@ try {
   await page.goto(url, { waitUntil: 'networkidle' });
   t(await page.locator('#countdown').isVisible(), 'countdown visible with a start date');
   t(+(await page.locator('[data-cd="days"]').textContent()) > 0, 'countdown counts days');
-  t(await page.locator('.hero a[href="account.html#login"]').count() === 1, 'login link');
+  t(await page.locator('.hero a[href="account.html#login"]:visible').count() === 1, 'login link');
   t(await page.locator('.band-group:first-child img').count() === 3, 'partner logo drawn');
   t(await page.locator('#nav').isHidden(), 'phone menu closed');
   await page.click('.nav-toggle');
@@ -75,7 +75,7 @@ try {
     t(m.cdRight <= m.vw - 8, `${tag}: countdown fits inside the gutter`);
     t(m.small.length === 0, `${tag}: standalone controls at least 40px tall ${m.small.join(', ')}`);
     t(await page.locator('.hero .account-actions, .cta .account-actions').evaluateAll(groups =>
-      groups.every(group => group.firstElementChild.offsetTop === group.lastElementChild.offsetTop &&
+      groups.every(group => group.querySelector('[data-register]').offsetTop === group.lastElementChild.offsetTop &&
         group.lastElementChild.offsetHeight >= 44)
     ), `${tag}: Register and Login fit side by side`);
     if (h > w) {

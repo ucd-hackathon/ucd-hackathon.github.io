@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=account-actions">
+  <link rel="stylesheet" href="styles.css?v=profile">
   <script src="config.js"></script>
-  <link rel="stylesheet" href="account.css?v=login-experience">
+  <link rel="stylesheet" href="account.css?v=profile">
 </head>
 <body id="top">
   <header class="site-header">
@@ -149,6 +149,7 @@
       </fieldset>
       <div class="buttons">
         <button class="btn btn-primary" id="submit" type="submit">Login</button>
+        <a id="cancel-edit" href="#login" hidden>Cancel</a>
       </div>
     </form>
     <div class="buttons" id="next" hidden>
@@ -156,7 +157,7 @@
       <a href="#resend">Resend verification email</a>
     </div>
     <div id="account-controls" hidden>
-      <button class="btn btn-dark" id="logout" type="button">Logout</button>
+      <button class="btn btn-dark" id="logout" type="button">Log out</button>
       <button id="delete-account" type="button" aria-haspopup="dialog">Delete account</button>
     </div>
     <p role="status" id="message" aria-live="polite"></p>
@@ -186,7 +187,7 @@
       </div>
     </form>
   </dialog>
-  <script src="script.js?v=site-menu"></script>
-  <script type="module" src="account.mjs?v=agent-autonomy-unsure"></script>
+  <script src="script.js?v=profile"></script>
+  <script type="module" src="account.mjs?v=profile"></script>
 </body>
 </html>

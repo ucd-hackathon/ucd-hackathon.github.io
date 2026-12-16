@@ -1,4 +1,5 @@
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=experience';
+import { showProfile } from './profile-menu.mjs?v=profile';
 
 const byId = id => document.getElementById(id);
 const form = byId('account');
@@ -69,7 +70,10 @@ function checklist(id, name, options, exclusive) {
     }
     validate();
   });
-  return { selected, validate };
+  function restore(values = []) {
+    for (const box of boxes) box.checked = values.includes(box.value);
+  }
+  return { selected, validate, restore };
 }
 const uses = checklist('uses', 'agentUses', agentUses, exclusiveUses);
 const training = checklist('training', 'aiTraining', aiTraining, ['None']);
@@ -123,6 +127,7 @@ const screens = {
   resend: ['Resend verification', 'Enter your UCD email and hackathon password to request a fresh link.', 'Send verification email'],
   verify: ['Check your inbox', 'Click the link in your UCD email, then return here to log in. If you’ve already verified your email, log in now. Check your spam folder if the message hasn’t arrived.'],
   complete: ['Finish registration', 'Your email is verified. Complete all fields to save your registration.', 'Save registration'],
+  edit: ['Edit registration', 'Update your answers below. Your verified UCD email stays the same.', 'Save changes'],
   ready: ['You’re registered', 'We’ll post more details here in January 2027.']
 };
 
@@ -134,8 +139,8 @@ function notify(text = '', error = false) {
 function show(next) {
   mode = next;
   const [title, description, submit] = screens[mode];
-  const profile = ['register', 'complete'].includes(mode);
-  const needsPassword = !['reset', 'complete'].includes(mode);
+  const profile = ['register', 'complete', 'edit'].includes(mode);
+  const needsPassword = ['login', 'register', 'resend'].includes(mode);
   notify();
   document.title = title + ' · UCD Hackathon';
   byId('heading').textContent = title;
@@ -144,10 +149,11 @@ function show(next) {
   form.hidden = !submit;
   byId('submit').textContent = submit || '';
   const toggle = byId('switch');
-  toggle.hidden = !submit || mode === 'complete';
+  toggle.hidden = !submit || !!verifiedUser;
   toggle.href = mode === 'login' ? '#register' : '#login';
   toggle.textContent = mode === 'login' ? 'Register' : 'Login';
-  document.querySelector('#nav .account-actions').hidden = !!verifiedUser;
+  showProfile(verifiedUser, logOut);
+  byId('cancel-edit').hidden = mode !== 'edit';
   for (const link of document.querySelectorAll('#nav .account-actions a')) {
     if (link.hash === '#' + mode) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -168,8 +174,8 @@ function show(next) {
   byId('hint').hidden = mode !== 'register';
   byId('forgot').hidden = !['login', 'resend'].includes(mode);
   byId('next').hidden = mode !== 'verify';
-  byId('account-controls').hidden = !verifiedUser;
-  email.readOnly = mode === 'complete';
+  byId('account-controls').hidden = !verifiedUser || mode === 'edit';
+  email.readOnly = !!verifiedUser;
   if (verifiedUser) email.value = verifiedUser.email;
   email.setCustomValidity('');
   byId('heading').focus({ preventScroll: true });
@@ -220,17 +226,35 @@ async function perform(action) {
   }
 }
 
+function populate(data) {
+  // Leave newer questions blank if they weren't on the original form.
+  for (const key of Object.keys(choices)) form.elements[key].value = data[key] ?? '';
+  form.elements.workExperience.value = data.workExperience ?? '';
+  programmeType.value = data.programmeType ?? '';
+  syncProgramme();
+  programme.value = data.programme ?? '';
+  uses.restore(data.agentUses);
+  training.restore(data.aiTraining);
+  autoSelected = false;
+}
+
 async function access(user) {
   if (!user.emailVerified || !domain.test(user.email)) {
     await firebase.logout();
     pending();
     return;
   }
-  const complete = await firebase.enter(user, rememberLogin);
+  const data = await firebase.enter(user, rememberLogin);
+  rememberLogin = undefined;
   verifiedUser = user;
   form.reset();
+  if (data && location.hash === '#edit') {
+    populate(data);
+    show('edit');
+    return;
+  }
   history.replaceState(null, '', '#login');
-  show(complete ? 'ready' : 'complete');
+  show(data ? 'ready' : 'complete');
 }
 
 function answers() {
@@ -247,6 +271,14 @@ function answers() {
 
 async function submit() {
   const address = email.value.trim().toLowerCase();
+  if (mode === 'edit') {
+    await firebase.updateRegistration(verifiedUser, answers());
+    form.reset();
+    history.replaceState(null, '', '#login');
+    show('ready');
+    notify('Your registration changes have been saved.');
+    return;
+  }
   if (mode === 'reset') {
     await firebase.reset(address);
     history.replaceState(null, '', '#login');
@@ -307,10 +339,13 @@ function signedOut() {
   history.replaceState(null, '', '#login');
   show('login');
 }
-byId('logout').onclick = () => perform(async () => {
-  await firebase.logout();
-  signedOut();
-});
+function logOut() {
+  return perform(async () => {
+    await firebase.logout();
+    signedOut();
+  });
+}
+byId('logout').onclick = logOut;
 
 const dialog = byId('delete-dialog');
 const deletion = byId('delete-form');
@@ -361,26 +396,32 @@ byId('back-to-top').addEventListener('click', event => {
   window.scrollTo(0, 0);
 });
 window.addEventListener('hashchange', () => {
-  if (!busy && !verifiedUser && firebase) route();
+  if (busy || !firebase) return;
+  if (!verifiedUser) return route();
+  if (location.hash === '#edit') {
+    if (mode !== 'complete') perform(() => access(verifiedUser));
+  } else if (mode === 'edit') {
+    form.reset();
+    show('ready');
+  }
 });
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
 });
 
 try {
-  firebase = await import('./firebase.mjs?v=login');
+  firebase = await import('./firebase.mjs?v=profile');
   await perform(async () => {
     route();
     const user = await firebase.restore();
     if (user) await access(user);
   });
-  // A remembered login may end in another tab while this page is open.
+  // A remembered login can start or end in another tab.
   firebase.onUserChange(user => {
-    if (!busy && verifiedUser && user?.uid !== verifiedUser.uid) {
-      dialog.close();
-      signedOut();
-      if (user) location.reload();
-    }
+    if (busy || user?.uid === verifiedUser?.uid) return;
+    dialog.close();
+    if (verifiedUser) signedOut();
+    if (user) perform(() => access(user));
   });
 } catch {
   byId('description').textContent = 'Couldn’t load the login service. Check your connection and reload this page.';

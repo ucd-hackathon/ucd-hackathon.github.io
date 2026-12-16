@@ -237,10 +237,67 @@ try {
     assert.equal(await page.locator('form:visible').count(), 0);
     const [confirmed] = await records(email);
     assert(confirmed.confirmedAt.timestampValue);
+    const profileMenu = page.locator('.profile-menu summary');
+    const profileEdit = page.locator('.profile-menu a[href$="#edit"]');
+    assert(await page.locator('#nav .account-actions').isHidden());
+    await profileMenu.click();
+    assert.equal(await profileMenu.innerText(), 'My Profile');
+    assert.equal(await page.locator('.profile-identity strong').innerText(), email);
+    const feedback = page.getByRole('link', {name:'Feedback to Hackathon organizers'});
+    assert.equal(await feedback.getAttribute('href'), await page.evaluate(() =>
+      'mailto:' + window.HACKATHON.contactEmail + '?subject=' + encodeURIComponent(window.HACKATHON.name + ' feedback')));
+    await page.keyboard.press('Escape');
+    assert(await profileEdit.isHidden());
+    await profileMenu.click();
+    await profileEdit.click();
+    await title('Edit registration');
+    assert(await page.locator('[name=email]').evaluate(e => e.readOnly));
+    assert(await page.locator('#password-label').isHidden());
+    assert.equal(await page.locator('[name=workExperience]').inputValue(), '50');
+    assert.equal(await education.inputValue(), qualification);
+    assert.equal(await autonomy.inputValue(), confirmed.agentAutonomy.stringValue);
+    assert.equal(await autonomy.isDisabled(), !isStudent);
+    assert.equal(await page.locator('#training :checked').count(), isStudent ? 2 : 1);
+    assert.equal(await page.locator('#uses :checked').count(), isStudent ? 2 : 1);
+    if (isStudent) assert.equal(await course.inputValue(), programmes.MSc[0]);
+    await fill('workExperience', '0');
+    if (isStudent) await affiliation.selectOption('Faculty');
+    await click('submit');
+    await title('You’re registered');
+    await alert('changes have been saved');
+    const [edited] = await records(email);
+    const expected = {...confirmed, workExperience:{integerValue:'0'}};
+    if (isStudent) {
+      expected.ucdAffiliation = {stringValue:'Faculty'};
+      delete expected.programme;
+      delete expected.programmeType;
+    }
+    assert.deepEqual(edited, expected);
+    await page.goto(url);
+    await profileMenu.waitFor();
+    assert(await page.locator('#nav .account-actions').isHidden());
+    assert.equal(await page.locator('main .registration-link:visible').count(),2);
+    await page.setViewportSize({width:320,height:650});
+    await page.locator('.nav-toggle').click();
+    await profileMenu.click();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await profileEdit.click();
+    await title('Edit registration');
+    assert.equal(await page.locator('[name=workExperience]').inputValue(), '0');
+    assert(await course.isHidden());
+    await fill('workExperience','9');
+    await click('cancel-edit');
+    await title('You’re registered');
+    assert.deepEqual(await records(email), [edited]);
+    await page.setViewportSize({width:1280,height:800});
     await page.reload();
     await title('You’re registered');
     await checkNewTab(isStudent ? 'You’re registered' : 'Login', async tab => {
-      await click('logout');
+      if (isStudent) await page.goto(url);
+      await profileMenu.click();
+      await click('profile-logout');
+      await page.locator('#nav .account-actions').waitFor();
+      if (isStudent) await page.locator('#nav a[href="account.html#login"]').click();
       await tab.getByRole('heading', { name: 'Login', exact: true }).waitFor({ timeout: 5000 });
     });
     await title('Login');
@@ -258,7 +315,7 @@ try {
     await profile();
     await login(email);
     await alert('already has an account');
-    assert.deepEqual(await records(email), [confirmed]);
+    assert.deepEqual(await records(email), [edited]);
     console.log(suffix + ' passed signup, blocked login, resend, verification, login, persistence, logout, reset and duplicate checks');
   }
   const interrupted = randomUUID() + '@ucd.ie';

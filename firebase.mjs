@@ -6,7 +6,7 @@ import {
   reauthenticateWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
-  getFirestore, doc, setDoc, runTransaction, serverTimestamp
+  getFirestore, doc, setDoc, updateDoc, deleteField, runTransaction, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
 
 // Public web client configuration. Access to registrations is governed by firestore.rules.
@@ -60,18 +60,28 @@ export async function save(user, answers) {
   });
 }
 
+export async function updateRegistration(user, answers) {
+  // Patch current questions only. Keep the verified identity, dates and legacy answers.
+  const changes = { ...answers };
+  if (changes.ucdAffiliation !== 'Student') {
+    changes.programmeType = deleteField();
+    changes.programme = deleteField();
+  }
+  await updateDoc(registration(user), changes);
+}
+
 // A verified first login promotes the existing form once, including across devices.
 export async function enter(user, rememberLogin) {
   const ref = registration(user);
-  const complete = await runTransaction(db, async tx => {
+  const data = await runTransaction(db, async tx => {
     const snapshot = await tx.get(ref);
-    if (!snapshot.exists()) return false;
+    if (!snapshot.exists()) return null;
     if (!snapshot.data().confirmedAt) tx.update(ref, { confirmedAt: serverTimestamp() });
-    return true;
+    return snapshot.data();
   });
   // Restored sessions already have their original persistence mode.
-  if (complete && rememberLogin !== undefined) {
+  if (data && rememberLogin !== undefined) {
     await setPersistence(auth, rememberLogin ? browserLocalPersistence : browserSessionPersistence);
   }
-  return complete;
+  return data;
 }

@@ -2,6 +2,10 @@ rules_version = '2';
 // registrations/{uid} holds one private form per account. The document ID is the owner.
 // Pending forms are write-once and unreadable until email verification.
 // Only the first verified login can add a confirmation timestamp.
+// email (UCD address), createdAt and confirmedAt (timestamps) are immutable after confirmation.
+// Current answers are required strings from the choices below, except workExperience
+// (integer), aiTraining and agentUses (lists), and programme fields (students only).
+// Historical name, academicDiscipline and levelOfStudy answers are read-only.
 // Organisers use the Firebase console with IAM, never a client-side administrator role.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -117,14 +121,16 @@ service cloud.firestore {
         && (data.ucdAffiliation == 'Student' ? validProgramme(data)
             : !data.keys().hasAny(['programmeType', 'programme']));
     }
-    function valid(data) {
-      return data.keys().hasOnly(['email','workExperience','createdAt','confirmedAt',
+    function answerFields() {
+      return ['workExperience',
         'age','gender','nationality','country','highestCompletedEducation','occupation','industry',
         'englishFluency','ucdAffiliation','programmeType','programme','programmingExperience',
         'generativeAiUse','agentBuildingExperience','ragBuildingExperience','agentUses',
         'negotiationExperience','businessSimulations','hackathons','decisionRules',
-        'aiFluency','aiTraining','agentAutonomy'])
-        && validProfile(data)
+        'aiFluency','aiTraining','agentAutonomy'];
+    }
+    function valid(data) {
+      return validProfile(data)
         && data.email == request.auth.token.email
         && data.workExperience is int && data.workExperience >= 0 && data.workExperience <= 50
         && data.createdAt is timestamp
@@ -134,19 +140,24 @@ service cloud.firestore {
         && data.highestCompletedEducation in educationOptions() && data.occupation in occupationOptions()
         && data.industry in industryOptions() && data.englishFluency in englishFluencyOptions();
     }
+    function validUpdate(before, after) {
+      let changed = after.diff(before).affectedKeys();
+      // Older pending forms can still be confirmed without changing any answers.
+      return before.confirmedAt == null
+        ? after.confirmedAt == request.time && changed.hasOnly(['confirmedAt'])
+        : changed.hasOnly(answerFields()) && valid(after);
+    }
     match /registrations/{uid} {
       allow get: if isOwner(uid) && verified()
         && (resource == null || resource.data.email == request.auth.token.email);
       allow create: if isOwner(uid) && valid(request.resource.data)
+        && request.resource.data.keys().hasOnly(answerFields().concat(['email','createdAt','confirmedAt']))
         && request.resource.data.createdAt == request.time
         && (verified() ? request.resource.data.confirmedAt == request.time
                        : request.resource.data.confirmedAt == null);
-      // Pending registrations keep their original answers across form versions.
-      // Only their verified owner can set the confirmation timestamp once.
       allow update: if isOwner(uid) && verified()
         && resource.data.email == request.auth.token.email
-        && resource.data.confirmedAt == null && request.resource.data.confirmedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedAt']);
+        && validUpdate(resource.data, request.resource.data);
     }
 
     function ageOptions() {
