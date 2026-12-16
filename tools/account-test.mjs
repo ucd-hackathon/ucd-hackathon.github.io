@@ -22,12 +22,23 @@ const records = async email => {
   return documents.filter(x => x.fields.email.stringValue === email).map(x => x.fields);
 };
 const { server, browser, url } = await testSite(true);
-const page = await browser.newPage();
+const context = await browser.newContext();
+const page = await context.newPage();
 page.setDefaultTimeout(11000);
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('requestfailed', req => console.log('Request failed', req.url().split('?')[0], req.failure().errorText));
-await page.route(/https:\/\/(identitytoolkit|firestore|securetoken)\.googleapis\.com/, r => r.abort());
+await context.route(/https:\/\/(identitytoolkit|firestore|securetoken)\.googleapis\.com/, r => r.abort());
+const remember = page.getByRole('checkbox', { name: 'Stay logged in until you logout' });
+async function checkNewTab(expected, whileOpen) {
+  const tab = await context.newPage();
+  try {
+    await tab.goto(url + 'account.html#login');
+    await tab.locator('#submit:enabled:visible, #logout:enabled:visible').waitFor();
+    assert.equal(await tab.locator('h1').innerText(), expected);
+    if (whileOpen) await whileOpen(tab);
+  } finally { await tab.close(); }
+}
 const title = text => page.getByRole('heading', { name: text, exact: true }).waitFor();
 const fill = (name, value) => page.locator('[name="' + name + '"]').fill(value);
 const click = id => page.locator('#' + id).click();
@@ -50,6 +61,23 @@ async function profile() {
 }
 try {
   await page.goto(url + 'account.html#register');
+  await title('Register for the hackathon');
+  assert(await page.locator('#remember').isHidden());
+  await fill('workExperience', '5');
+  await click('back-to-top');
+  await page.waitForFunction(() => scrollY === 0);
+  assert.equal(new URL(page.url()).hash, '#register');
+  assert.equal(await page.locator('[name=workExperience]').inputValue(), '5');
+  assert(await page.locator('#footer-links a[href^="mailto:"]').isVisible());
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.locator('.nav-toggle').click();
+  assert.deepEqual(await page.locator('#nav > a').evaluateAll(links => links.map(a => a.getAttribute('href'))),
+    ['./#about', './#partners', './#program', './#team', './#faqs']);
+  await page.locator('#nav a[href="#login"]').click();
+  await title('Login');
+  assert(await page.locator('#nav').isHidden());
+  assert(await remember.isVisible() && !await remember.isChecked());
+  await click('switch');
   await title('Register for the hackathon');
   assert.equal(await page.locator('[name=studentId]').count(), 0);
   assert.equal(await page.locator('[name=levelOfStudy]').count(), 0);
@@ -160,10 +188,12 @@ try {
     assert.deepEqual(saved.agentUses.arrayValue.values.map(x => x.stringValue),
       isStudent ? agentUses.slice(0,2) : [exclusiveUses[0]]);
     await page.locator('#next .btn').click();
+    await remember.check();
     await login(email, 'wrong-pass');
     await alert('Check your UCD email');
     await login(email);
     await title('Check your inbox');
+    await checkNewTab('Login');
     await page.getByText('Resend verification email', { exact:true }).click();
     await title('Resend verification');
     await login(email);
@@ -172,7 +202,9 @@ try {
     assert.equal(codes.length, 2);
     await apply(codes.at(-1));
     await page.reload();
-    await title('Sign in');
+    await title('Login');
+    assert(!await remember.isChecked());
+    if (isStudent) await remember.check();
     await login(email);
     await title('You’re registered');
     assert(await page.getByText(/January 2027/).isVisible());
@@ -181,10 +213,15 @@ try {
     assert(confirmed.confirmedAt.timestampValue);
     await page.reload();
     await title('You’re registered');
-    await click('logout');
-    await title('Sign in');
+    await checkNewTab(isStudent ? 'You’re registered' : 'Login', async tab => {
+      await click('logout');
+      await tab.getByRole('heading', { name: 'Login', exact: true }).waitFor({ timeout: 5000 });
+    });
+    await title('Login');
+    assert(!await remember.isChecked());
+    await checkNewTab('Login');
     await page.reload();
-    await title('Sign in');
+    await title('Login');
     await click('forgot');
     await title('Reset password');
     await fill('email', email);
@@ -260,13 +297,13 @@ try {
   assert.deepEqual(await records(interrupted), original);
   await currentPassword.fill(pw);
   await click('confirm-delete');
-  await title('Sign in');
+  await title('Login');
   await alert('account was deleted');
   assert(await page.locator('#delete-account').isHidden());
   assert(!(await users()).some(u => u.localId === account.localId));
   assert.deepEqual(await records(interrupted), original);
   await page.reload();
-  await title('Sign in');
+  await title('Login');
   await login(interrupted);
   await alert('Check your UCD email');
   await click('switch');

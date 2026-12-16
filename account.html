@@ -7,26 +7,51 @@
   <meta name="robots" content="noindex">
   <title>Account · UCD Smurfit Agentic AI Hackathon</title>
   <link rel="icon" href="favicon.svg">
+  <meta name="theme-color" content="#002548">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=account-actions">
-  <link rel="stylesheet" href="account.css?v=experience">
+  <script src="config.js"></script>
+  <link rel="stylesheet" href="account.css?v=login-experience">
 </head>
-<body>
+<body id="top">
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="./">
-        <img class="brand-mark" src="favicon.svg" alt="" width="40" height="40">
+      <a class="brand" href="./" aria-label="UCD Smurfit Agentic AI Hackathon, home">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <g fill="none" stroke="#ffb81c" stroke-width="2.2" stroke-linecap="round">
+            <rect x="10" y="10" width="20" height="20" rx="3"/>
+            <rect x="16" y="16" width="8" height="8" rx="1.5" fill="#ffb81c" stroke="none"/>
+            <path d="M14 10V4M20 10V3M26 10V4M14 30v6M20 30v7M26 30v6M10 14H4M10 20H3M10 26H4M30 14h6M30 20h7M30 26h6"/>
+          </g>
+          <g fill="#ffb81c"><circle cx="14" cy="4" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="26" cy="4" r="1.6"/><circle cx="14" cy="36" r="1.6"/><circle cx="20" cy="37" r="1.6"/><circle cx="26" cy="36" r="1.6"/><circle cx="4" cy="14" r="1.6"/><circle cx="3" cy="20" r="1.6"/><circle cx="4" cy="26" r="1.6"/><circle cx="36" cy="14" r="1.6"/><circle cx="37" cy="20" r="1.6"/><circle cx="36" cy="26" r="1.6"/></g>
+        </svg>
         <span class="brand-text"><span class="top">UCD</span><span class="bottom">AGENTIC AI HACKATHON</span></span>
       </a>
-      <a class="home" href="./">Event info</a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="Open menu">
+        <svg class="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <nav class="nav" id="nav" aria-label="Sections">
+        <a href="./#about">About</a>
+        <a href="./#partners">Partners</a>
+        <a href="./#program">Key dates</a>
+        <a href="./#team">The Team</a>
+        <a href="./#faqs">FAQs</a>
+        <div class="account-actions" role="group" aria-label="Hackathon account">
+          <a class="btn btn-ghost btn-sm" href="#login">Login</a>
+          <a class="btn btn-primary btn-sm" data-register href="#register">Register</a>
+        </div>
+      </nav>
     </div>
   </header>
   <main class="panel" id="panel">
     <div class="intro">
       <h1 id="heading" tabindex="-1">Hackathon account</h1>
-      <a href="#login" id="switch" hidden>Sign in</a>
+      <a href="#login" id="switch" hidden>Login</a>
     </div>
     <p id="description">Loading your account…</p>
-    <noscript>Enable JavaScript to register or sign in.</noscript>
+    <noscript>Enable JavaScript to register or log in.</noscript>
     <form id="account" hidden method="post">
       <fieldset id="fields">
         <legend class="skip">Account details</legend>
@@ -36,11 +61,19 @@
               aria-describedby="email-hint" autocapitalize="none" spellcheck="false">
             <small id="email-hint">Add your full working UCD email address</small>
           </label>
-          <label id="password-label">Hackathon password
-            <input name="password" type="password" autocomplete="current-password" maxlength="4096" required>
+          <div id="password-label">
+            <div class="password-row">
+              <label for="password"><span>Hackathon </span>password</label>
+              <a id="forgot" href="#reset">Forgot password?</a>
+            </div>
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="4096" required>
             <small id="hint">Use at least 8 characters. Choose a new password unique to this event.</small>
-          </label>
+          </div>
         </div>
+        <label id="remember" hidden>
+          <input type="checkbox" name="stayLoggedIn" autocomplete="off">
+          Stay logged in until you logout
+        </label>
         <div id="profile" hidden>
           <h2>About you</h2>
           <div class="answers pair">
@@ -115,20 +148,25 @@
         </div>
       </fieldset>
       <div class="buttons">
-        <button class="btn btn-primary" id="submit" type="submit">Sign in</button>
-        <a id="forgot" href="#reset">Forgot password?</a>
+        <button class="btn btn-primary" id="submit" type="submit">Login</button>
       </div>
     </form>
     <div class="buttons" id="next" hidden>
-      <a class="btn btn-primary" href="#login">Sign in</a>
+      <a class="btn btn-primary" href="#login">Login</a>
       <a href="#resend">Resend verification email</a>
     </div>
     <div id="account-controls" hidden>
-      <button class="btn btn-dark" id="logout" type="button">Sign out</button>
+      <button class="btn btn-dark" id="logout" type="button">Logout</button>
       <button id="delete-account" type="button" aria-haspopup="dialog">Delete account</button>
     </div>
     <p role="status" id="message" aria-live="polite"></p>
   </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>UCD Smurfit Agentic AI Hackathon © <span data-cfg="edition">2027</span>. <span data-cfg="venueFull">UCD Michael Smurfit Graduate Business School</span>.</div>
+      <nav class="links" id="footer-links" aria-label="Footer"><a id="back-to-top" href="#top">Back to top</a></nav>
+    </div>
+  </footer>
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-effect">
     <form id="delete-form" method="dialog">
       <h2 id="delete-title">Delete your hackathon account?</h2>
@@ -148,6 +186,7 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="account.mjs?v=experience"></script>
+  <script src="script.js?v=site-menu"></script>
+  <script type="module" src="account.mjs?v=login-experience"></script>
 </body>
 </html>

@@ -133,7 +133,7 @@
     });
     // turning a phone to landscape can cross the desktop breakpoint
     if (window.matchMedia) {
-      var mq = window.matchMedia('(min-width: 861px)');
+      var mq = window.matchMedia('(min-width: 1001px)');
       var onChange = function () { if (mq.matches) setOpen(false); };
       if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
     }

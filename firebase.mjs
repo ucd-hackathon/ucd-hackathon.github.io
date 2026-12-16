@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
-  initializeAuth, browserSessionPersistence, inMemoryPersistence, setPersistence,
+  initializeAuth, browserSessionPersistence, browserLocalPersistence, inMemoryPersistence, setPersistence, onAuthStateChanged,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
   sendEmailVerification, sendPasswordResetEmail, EmailAuthProvider,
   reauthenticateWithCredential, deleteUser
@@ -16,12 +16,13 @@ const app = initializeApp({
   apiKey: 'AIzaSyAWEAyoFhf-77yrNgto8vF_wJ0U_E1FBLE',
   authDomain: 'ucd-hackathon.firebaseapp.com'
 });
-const auth = initializeAuth(app, { persistence: browserSessionPersistence });
+const auth = initializeAuth(app, { persistence: [browserLocalPersistence, browserSessionPersistence] });
 const db = getFirestore(app);
 const link = { url: 'https://ucd-hackathon.github.io/account.html#login' };
 const registration = user => doc(db, 'registrations', user.uid);
 
 export const logout = () => signOut(auth);
+export const onUserChange = callback => onAuthStateChanged(auth, callback);
 export const reset = email => sendPasswordResetEmail(auth, email, link);
 
 // Remove only the authentication identity. Never delete or rewrite submitted data.
@@ -42,7 +43,7 @@ export async function restore() {
 }
 
 export async function authenticate(email, password, create) {
-  // A new or unverified account must never persist as a signed-in participant.
+  // Keep authentication in memory until email and registration are verified.
   await setPersistence(auth, inMemoryPersistence);
   const action = create ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
   return (await action(auth, email, password)).user;
@@ -60,7 +61,7 @@ export async function save(user, answers) {
 }
 
 // A verified first login promotes the existing form once, including across devices.
-export async function enter(user) {
+export async function enter(user, rememberLogin) {
   const ref = registration(user);
   const complete = await runTransaction(db, async tx => {
     const snapshot = await tx.get(ref);
@@ -68,6 +69,9 @@ export async function enter(user) {
     if (!snapshot.data().confirmedAt) tx.update(ref, { confirmedAt: serverTimestamp() });
     return true;
   });
-  if (complete) await setPersistence(auth, browserSessionPersistence);
+  // Restored sessions already have their original persistence mode.
+  if (complete && rememberLogin !== undefined) {
+    await setPersistence(auth, rememberLogin ? browserLocalPersistence : browserSessionPersistence);
+  }
   return complete;
 }

@@ -71,6 +71,11 @@ run `node tools/check.mjs`; it fails while the two disagree.
 dedicated Firebase project `ucd-hackathon`. Email/password is the only provider.
 The web configuration is public. Never put admin credentials in this repository.
 
+Login lasts for the current tab by default. Ticking **Stay logged in until you logout**
+keeps the session in that browser across visits. Use this only on a trusted device.
+Firebase saves the session only after email verification and registration are complete.
+Choose **Logout** on the account page to end the session.
+
 ### Organiser view
 
 Open [Firestore](https://console.firebase.google.com/project/ucd-hackathon/firestore/databases/-default-/data)
@@ -78,14 +83,14 @@ and select **registrations**. Each document is keyed by Firebase UID.
 Sort by **createdAt** for submissions. **confirmedAt** records the first verified
 login, so a blank value can also mean the person verified but hasn't returned yet.
 [Authentication](https://console.firebase.google.com/project/ucd-hackathon/authentication/users)
-shows account creation and sign-in activity. Use the registration collection for
+shows account creation and login activity. Use the registration collection for
 the participant roster. An Auth account alone does not grant access.
 
 Only a password account for the two UCD domains can submit a form for its own UID.
 Unverified users cannot read forms. A verified owner can read only their own
 record and set its confirmation timestamp once. A missing form can be completed
 at first verified login. Clients cannot list registrations or delete or edit answers.
-Participants can delete their sign-in account after re-entering their password.
+Participants can delete their login account after re-entering their password.
 This only removes the Firebase Authentication identity. The original form and any
 other submissions remain under the previous UID. Registering again with the same
 address creates a new UID. When counting active accounts, match registration

@@ -2,11 +2,12 @@ import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './cho
 
 const byId = id => document.getElementById(id);
 const form = byId('account');
-const { email, password } = form.elements;
+const { email, password, stayLoggedIn } = form.elements;
 const domain = /^[^\s@]+@ucd(?:connect)?\.ie$/i;
 const domainHelp = 'Enter your full UCD email address ending in @ucdconnect.ie or @ucd.ie.';
 const message = byId('message');
 let firebase, mode, busy = false, verifiedUser;
+let rememberLogin;
 
 function setOptions(select, values) {
   select.replaceChildren(new Option('Choose…', '', true, true));
@@ -99,10 +100,10 @@ window.addEventListener('resize', () => notes.forEach(refresh => refresh()));
 
 const screens = {
   register: ['Register for the hackathon', 'All fields are required and would help us offer a better hackathon experience next year. We’ll send you a link to verify your UCD email.', 'Register'],
-  login: ['Sign in', 'Use your UCD email and the password you created for the hackathon.', 'Sign in'],
+  login: ['Login', 'Use your UCD email and hackathon password.', 'Login'],
   reset: ['Reset password', 'Enter your UCD email to request a password reset link.', 'Send reset link'],
   resend: ['Resend verification', 'Enter your UCD email and hackathon password to request a fresh link.', 'Send verification email'],
-  verify: ['Check your inbox', 'Click the link in your UCD email, then return here to sign in. If you’ve already verified your email, sign in now. Check your spam folder if the message hasn’t arrived.'],
+  verify: ['Check your inbox', 'Click the link in your UCD email, then return here to log in. If you’ve already verified your email, log in now. Check your spam folder if the message hasn’t arrived.'],
   complete: ['Finish registration', 'Your email is verified. Complete all fields to save your registration.', 'Save registration'],
   ready: ['You’re registered', 'We’ll post more details here in January 2027.']
 };
@@ -127,7 +128,14 @@ function show(next) {
   const toggle = byId('switch');
   toggle.hidden = !submit || mode === 'complete';
   toggle.href = mode === 'login' ? '#register' : '#login';
-  toggle.textContent = mode === 'login' ? 'Register' : 'Sign in';
+  toggle.textContent = mode === 'login' ? 'Register' : 'Login';
+  document.querySelector('#nav .account-actions').hidden = !!verifiedUser;
+  for (const link of document.querySelectorAll('#nav .account-actions a')) {
+    if (link.hash === '#' + mode) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  byId('remember').hidden = stayLoggedIn.disabled = mode !== 'login';
+  stayLoggedIn.checked = false;
   byId('profile').hidden = !profile;
   for (const control of byId('profile').querySelectorAll('input, select')) control.disabled = !profile;
   syncProgramme();
@@ -163,7 +171,7 @@ function pending() {
 function explain(error) {
   switch (error.code) {
     case 'auth/invalid-email': return domainHelp;
-    case 'auth/email-already-in-use': return 'This address already has an account. Sign in or reset your password.';
+    case 'auth/email-already-in-use': return 'This address already has an account. Log in or reset your password.';
     case 'auth/weak-password':
     case 'auth/password-does-not-meet-requirements': return 'Choose a password with at least 8 characters.';
     case 'auth/user-not-found':
@@ -199,7 +207,7 @@ async function access(user) {
     pending();
     return;
   }
-  const complete = await firebase.enter(user);
+  const complete = await firebase.enter(user, rememberLogin);
   verifiedUser = user;
   form.reset();
   history.replaceState(null, '', '#login');
@@ -232,6 +240,8 @@ async function submit() {
     await access(verifiedUser);
     return;
   }
+  // Keep the choice through "Finish registration" without saving it in the profile.
+  rememberLogin = mode === 'login' && stayLoggedIn.checked;
   const user = await firebase.authenticate(address, password.value, mode === 'register');
   password.value = '';
   if (user.emailVerified) return access(user);
@@ -246,7 +256,7 @@ async function submit() {
       try {
         await firebase.save(user, answers());
       } catch {
-        warning = 'Your account was created, but your answers weren’t saved. After verification, sign in to finish registration.';
+        warning = 'Your account was created, but your answers weren’t saved. After verification, log in to finish registration.';
       }
     }
     await firebase.sendLink(user);
@@ -325,6 +335,12 @@ deletion.onsubmit = async event => {
     if (dialog.open) currentPassword.focus();
   }
 };
+// The URL fragment selects the account screen. Scrolling must leave it intact.
+byId('back-to-top').addEventListener('click', event => {
+  event.preventDefault();
+  document.querySelector('.brand').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+});
 window.addEventListener('hashchange', () => {
   if (!busy && !verifiedUser && firebase) route();
 });
@@ -333,12 +349,20 @@ window.addEventListener('pageshow', event => {
 });
 
 try {
-  firebase = await import('./firebase.mjs?v=account-removal');
+  firebase = await import('./firebase.mjs?v=login');
   await perform(async () => {
     route();
     const user = await firebase.restore();
     if (user) await access(user);
   });
+  // A remembered login may end in another tab while this page is open.
+  firebase.onUserChange(user => {
+    if (!busy && verifiedUser && user?.uid !== verifiedUser.uid) {
+      dialog.close();
+      signedOut();
+      if (user) location.reload();
+    }
+  });
 } catch {
-  byId('description').textContent = 'Couldn’t load the sign-in service. Check your connection and reload this page.';
+  byId('description').textContent = 'Couldn’t load the login service. Check your connection and reload this page.';
 }

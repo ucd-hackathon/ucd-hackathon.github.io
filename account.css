@@ -1,12 +1,15 @@
 [hidden] { display: none !important; }
 body {
   min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: linear-gradient(160deg, var(--navy-deep), var(--navy)) no-repeat 0 0 / 100% 230px, var(--mist);
 }
-.home { color: white; font-size: .92rem; white-space: nowrap; padding: 10px 0; }
+.site-footer { margin-top: auto; }
 .panel {
   width: min(480px, 100% - 32px);
-  margin: clamp(24px, 6vh, 68px) auto;
+  margin: clamp(24px, 4vh, 56px) auto;
   padding: clamp(20px, 3.2vw, 40px);
   background: white;
   border-radius: var(--radius);
@@ -29,6 +32,14 @@ main.panel p { text-align: left; color: var(--muted); line-height: 1.5; }
 .panel a:not(.btn) { font-weight: 700; padding-block: 9px; text-underline-offset: .2em; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .credentials, .answers { display: grid; gap: 14px 18px; }
+.password-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+#forgot { font-size: .88rem; margin-block: -12px -5px; }
+@media (max-width: 365px) {
+  .password-row label span { display: none; }
+  .password-row label::first-letter { text-transform: uppercase; }
+}
+#remember { margin-top: 10px; }
+#fields:has(#remember:not([hidden])) + .buttons { margin-top: 12px; }
 .answers { align-items: end; }
 .answers + .answers { margin-top: 14px; }
 #full-programme { display: none; }
@@ -42,8 +53,9 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .checklist .options, .checklist .exclusive { display: grid; column-gap: 18px; }
 .checklist .options { margin-top: 8px; }
 .checklist .exclusive { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
-.checklist label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 500; }
-.checklist input { flex: none; width: 19px; height: 19px; padding: 0; margin: 0; accent-color: var(--navy); }
+.checklist label, #remember { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.checklist label { font-weight: 500; }
+.checklist input, #remember input { flex: none; width: 19px; height: 19px; padding: 0; margin: 0; accent-color: var(--navy); }
 label { min-width: 0; font-size: .91rem; font-weight: 700; }
 input, select {
   display: block; width: 100%; margin-top: 5px;
@@ -96,7 +108,7 @@ button:disabled { opacity: .6; cursor: wait; }
 @media (min-width: 640px) {
   .wide .credentials, .answers.pair, .checklist .options, .checklist .exclusive { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #rag-example { grid-column: 2; }
-  .wide .credentials:has([hidden]) { grid-template-columns: 1fr; }
+  .wide .credentials:has(> [hidden]) { grid-template-columns: 1fr; }
 }
 @media (min-width: 900px) {
   .answers, .checklist .options { grid-template-columns: repeat(3, minmax(0, 1fr)); }

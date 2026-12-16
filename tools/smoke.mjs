@@ -16,7 +16,7 @@ try {
   t(errors.length === 0, 'no script errors: ' + errors.join(' | '));
   t(await page.locator('#countdown').isHidden(), 'countdown hidden while start is empty');
   t(await page.locator('[data-register][href="account.html#register"]').count() === 3, 'all registration links are active');
-  t(await page.locator('.account-actions .btn-ghost[href="account.html#login"]').count() === 3, 'Sign in has its own button in all three groups');
+  t(await page.locator('.account-actions .btn-ghost[href="account.html#login"]').filter({ hasText: /^Login$/ }).count() === 3, 'Login has its own button in all three groups');
   for (const width of [1001, 1081, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     t(await page.locator('#nav').evaluate(nav =>
@@ -77,7 +77,7 @@ try {
     t(await page.locator('.hero .account-actions, .cta .account-actions').evaluateAll(groups =>
       groups.every(group => group.firstElementChild.offsetTop === group.lastElementChild.offsetTop &&
         group.lastElementChild.offsetHeight >= 44)
-    ), `${tag}: Register and Sign in fit side by side`);
+    ), `${tag}: Register and Login fit side by side`);
     if (h > w) {
       t(m.h1Top < h * 0.45, `${tag}: headline in the top half of the first screen (${Math.round(m.h1Top)}px)`);
       if (h >= 640) t(m.regBottom <= h, `${tag}: Register button on the first screen (${Math.round(m.regBottom)}px)`);
