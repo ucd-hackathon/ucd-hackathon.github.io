@@ -8,11 +8,9 @@ menu.innerHTML = `
   <div class="profile-dropdown">
     <div class="profile-identity">Logged in as<strong></strong></div>
     <a href="${onAccountPage ? '' : 'account.html'}#edit">Edit</a>
-    <a id="feedback">Feedback to Hackathon organizers</a>
+    <a id="feedback" href="${onAccountPage ? '' : 'account.html'}#feedback-form">Feedback to Hackathon organizers</a>
     <button type="button" id="profile-logout">Log out</button>
   </div>`;
-const { contactEmail, name } = window.HACKATHON;
-menu.querySelector('#feedback').href = 'mailto:' + contactEmail + '?subject=' + encodeURIComponent(name + ' feedback');
 const summary = menu.querySelector('summary');
 const logout = menu.querySelector('button');
 function close() { menu.open = false; }
@@ -30,8 +28,9 @@ menu.addEventListener('keydown', event => {
   }
 });
 
-export function showProfile(user, logOut) {
+export function showProfile(user, logOut, registered = true) {
   close();
+  menu.querySelector('#feedback').hidden = !registered;
   guestActions.hidden = !!user;
   menu.querySelector('strong').textContent = user?.email || '';
   logout.onclick = logOut;
@@ -41,7 +40,7 @@ export function showProfile(user, logOut) {
 
 if (!onAccountPage) {
   // Use Firebase's session on the public page without reading any registrations.
-  const firebase = await import('./firebase.mjs?v=profile');
+  const firebase = await import('./firebase.mjs?v=feedback');
   firebase.onUserChange(user => {
     const active = user?.emailVerified && /^[^\s@]+@ucd(?:connect)?\.ie$/i.test(user.email);
     showProfile(active ? user : null, async () => {

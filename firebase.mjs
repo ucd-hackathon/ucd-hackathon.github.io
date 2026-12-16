@@ -6,7 +6,7 @@ import {
   reauthenticateWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
-  getFirestore, doc, setDoc, updateDoc, deleteField, runTransaction, serverTimestamp
+  getFirestore, doc, collection, Bytes, setDoc, updateDoc, deleteField, runTransaction, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
 
 // Public web client configuration. Access to registrations is governed by firestore.rules.
@@ -24,6 +24,15 @@ const registration = user => doc(db, 'registrations', user.uid);
 export const logout = () => signOut(auth);
 export const onUserChange = callback => onAuthStateChanged(auth, callback);
 export const reset = email => sendPasswordResetEmail(auth, email, link);
+
+export async function sendFeedback(user, { message, name, screenshots }) {
+  if (!user?.emailVerified || user !== auth.currentUser) throw new Error('Login required');
+  // One write keeps the message and images together, with no public download URLs.
+  await setDoc(doc(collection(db, 'feedback')), {
+    uid: user.uid, email: user.email, createdAt: serverTimestamp(), message, name,
+    screenshots: screenshots.map(bytes => Bytes.fromUint8Array(bytes))
+  });
+}
 
 // Remove only the authentication identity. Never delete or rewrite submitted data.
 export async function deleteAccount(user, password) {

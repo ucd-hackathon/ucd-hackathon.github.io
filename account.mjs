@@ -1,5 +1,6 @@
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=experience';
-import { showProfile } from './profile-menu.mjs?v=profile';
+import { showProfile } from './profile-menu.mjs?v=feedback';
+import { showFeedback, onFeedback, collectFeedback } from './feedback.mjs?v=1';
 
 const byId = id => document.getElementById(id);
 const form = byId('account');
@@ -162,6 +163,8 @@ const screens = {
   verify: ['Check your inbox', 'Click the link in your UCD email, then return here to log in. If you’ve already verified your email, log in now. Check your spam folder if the message hasn’t arrived.'],
   complete: ['Finish registration', 'Your email is verified. Complete all fields to save your registration.', 'Save registration'],
   edit: ['Edit registration', 'Update your answers below. Your verified UCD email stays the same.', 'Save changes'],
+  feedback: ['Send feedback', 'Tell the organisers what worked well or what could be better. If something went wrong, describe what you tried and what happened.'],
+  sent: ['Feedback sent', 'Thank you for helping improve the hackathon. The organisers can reply to your UCD email.'],
   ready: ['You’re registered', 'We’ll post more details here in January 2027.']
 };
 
@@ -186,7 +189,10 @@ function show(next) {
   toggle.hidden = !submit || !!verifiedUser;
   toggle.href = mode === 'login' ? '#register' : '#login';
   toggle.textContent = mode === 'login' ? 'Register' : 'Login';
-  showProfile(verifiedUser, logOut);
+  showProfile(verifiedUser, logOut, mode !== 'complete');
+  showFeedback(mode === 'feedback' ? verifiedUser : null);
+  byId('panel').classList.toggle('feedback-panel', mode === 'feedback');
+  byId('feedback-done').hidden = mode !== 'sent';
   byId('cancel-edit').hidden = mode !== 'edit';
   for (const link of document.querySelectorAll('#nav .account-actions a')) {
     if (link.hash === '#' + mode) link.setAttribute('aria-current', 'page');
@@ -206,7 +212,7 @@ function show(next) {
   byId('hint').hidden = mode !== 'register';
   byId('forgot').hidden = !['login', 'resend'].includes(mode);
   byId('next').hidden = mode !== 'verify';
-  byId('account-controls').hidden = !verifiedUser || mode === 'edit';
+  byId('account-controls').hidden = !verifiedUser || !['ready','complete'].includes(mode);
   email.readOnly = !!verifiedUser;
   if (verifiedUser) email.value = verifiedUser.email;
   email.setCustomValidity('');
@@ -283,6 +289,10 @@ async function access(user) {
   if (data && location.hash === '#edit') {
     populate(data);
     show('edit');
+    return;
+  }
+  if (data && location.hash === '#feedback-form') {
+    show('feedback');
     return;
   }
   history.replaceState(null, '', '#login');
@@ -371,6 +381,21 @@ function signedOut() {
   history.replaceState(null, '', '#login');
   show('login');
 }
+onFeedback(() => perform(async () => {
+  if (mode !== 'feedback' || !verifiedUser) return;
+  const sender = verifiedUser;
+  const fields = byId('feedback-fields');
+  fields.disabled = true;
+  try {
+    const data = await collectFeedback();
+    await firebase.sendFeedback(sender, data);
+    if (verifiedUser !== sender) return;
+    history.replaceState(null, '', '#sent');
+    show('sent');
+  } finally {
+    fields.disabled = false;
+  }
+}));
 function logOut() {
   return perform(async () => {
     await firebase.logout();
@@ -430,9 +455,12 @@ byId('back-to-top').addEventListener('click', event => {
 window.addEventListener('hashchange', () => {
   if (busy || !firebase) return;
   if (!verifiedUser) return route();
-  if (location.hash === '#edit') {
+  if (location.hash === '#feedback-form' && mode !== 'complete') {
+    form.reset();
+    show('feedback');
+  } else if (location.hash === '#edit') {
     if (mode !== 'complete') perform(() => access(verifiedUser));
-  } else if (mode === 'edit') {
+  } else if (['edit','feedback','sent'].includes(mode)) {
     form.reset();
     show('ready');
   }
@@ -442,7 +470,7 @@ window.addEventListener('pageshow', event => {
 });
 
 try {
-  firebase = await import('./firebase.mjs?v=profile');
+  firebase = await import('./firebase.mjs?v=feedback');
   await perform(async () => {
     route();
     const user = await firebase.restore();
@@ -450,7 +478,7 @@ try {
   });
   // A remembered login can start or end in another tab.
   firebase.onUserChange(user => {
-    if (busy || user?.uid === verifiedUser?.uid) return;
+    if ((busy && mode !== 'feedback') || user?.uid === verifiedUser?.uid) return;
     dialog.close();
     if (verifiedUser) signedOut();
     if (user) perform(() => access(user));

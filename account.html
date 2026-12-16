@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="styles.css?v=profile">
   <script src="config.js"></script>
   <link rel="stylesheet" href="account.css?v=profile">
+  <link rel="stylesheet" href="feedback.css?v=1">
 </head>
 <body id="top">
   <header class="site-header">
@@ -153,6 +154,39 @@
         <a id="cancel-edit" href="#login" hidden>Cancel</a>
       </div>
     </form>
+    <form id="feedback-entry" method="post" autocomplete="off" hidden>
+      <fieldset id="feedback-fields">
+        <legend class="skip">Feedback for the hackathon organisers</legend>
+        <div class="feedback-label">
+          <label for="feedback-text">What should we improve?</label>
+          <small id="feedback-count">0 / 6000</small>
+        </div>
+        <textarea id="feedback-text" rows="5" maxlength="6000" required aria-describedby="feedback-count"></textarea>
+        <div id="drop-zone">
+          <div class="upload-copy">
+            <label for="screenshots">Add screenshots <span>(optional)</span></label>
+            <small id="file-guide">Drop up to 5 PNG or JPG images here, up to 10 MB each. We resize them before sending.</small>
+          </div>
+          <label class="choose-files">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+            Choose files
+            <input id="screenshots" type="file" accept="image/png,image/jpeg" multiple aria-describedby="file-guide">
+          </label>
+        </div>
+        <ul id="previews" aria-label="Attached screenshots"></ul>
+        <div id="file-error" role="alert"></div>
+        <div class="feedback-contact">
+          <label>Your name <span>(optional)</span><input id="feedback-name" maxlength="100" autocomplete="name"></label>
+          <label>Reply email <span>(your account)</span><input id="reply-email" type="email" readonly></label>
+        </div>
+        <small class="privacy">Only authorised organisers can read your feedback and screenshots in Firebase. Remove sensitive information before sending.</small>
+        <div class="feedback-actions">
+          <button type="submit" class="btn btn-primary" id="send-feedback">Send feedback</button>
+          <a href="#login" id="cancel-feedback">Cancel</a>
+        </div>
+      </fieldset>
+    </form>
+    <a class="btn btn-primary" id="feedback-done" href="#login" hidden>Back to my account</a>
     <div class="buttons" id="next" hidden>
       <a class="btn btn-primary" href="#login">Login</a>
       <a href="#resend">Resend verification email</a>
@@ -189,6 +223,6 @@
     </form>
   </dialog>
   <script src="script.js?v=profile"></script>
-  <script type="module" src="account.mjs?v=linked-answers"></script>
+  <script type="module" src="account.mjs?v=feedback-linked-answers"></script>
 </body>
 </html>

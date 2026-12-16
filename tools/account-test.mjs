@@ -16,8 +16,8 @@ const apply = async code => {
   });
   assert.equal(response.status, 200);
 };
-const records = async email => {
-  const endpoint = 'http://127.0.0.1:18080/v1/projects/' + project + '/databases/(default)/documents/registrations?pageSize=500';
+const records = async (email, collection = 'registrations') => {
+  const endpoint = 'http://127.0.0.1:18080/v1/projects/' + project + '/databases/(default)/documents/' + collection + '?pageSize=500';
   const { documents = [] } = await (await fetch(endpoint, { headers: { Authorization: 'Bearer owner' } })).json();
   return documents.filter(x => x.fields.email.stringValue === email).map(x => x.fields);
 };
@@ -275,10 +275,66 @@ try {
     assert.equal(await profileMenu.innerText(), 'My Profile');
     assert.equal(await page.locator('.profile-identity strong').innerText(), email);
     const feedback = page.getByRole('link', {name:'Feedback to Hackathon organizers'});
-    assert.equal(await feedback.getAttribute('href'), await page.evaluate(() =>
-      'mailto:' + window.HACKATHON.contactEmail + '?subject=' + encodeURIComponent(window.HACKATHON.name + ' feedback')));
+    assert.equal(await feedback.getAttribute('href'), '#feedback-form');
     await page.keyboard.press('Escape');
     assert(await profileEdit.isHidden());
+    await profileMenu.click();
+    await feedback.click();
+    await title('Send feedback');
+    const body = page.locator('#feedback-text');
+    const picker = page.locator('#screenshots');
+    assert.equal(await page.locator('#reply-email').inputValue(), email);
+    assert(await page.locator('#reply-email').evaluate(el => el.readOnly));
+    await body.fill('   ');
+    await click('send-feedback');
+    assert(await body.evaluate(el => !el.checkValidity()));
+    await body.fill('  More time for questions.  ');
+    assert.equal(await page.locator('#feedback-count').innerText(), '28 / 6000');
+    if (isStudent) {
+      await page.locator('#feedback-name').fill('Test Participant');
+      const sample = {name:'screen.png', mimeType:'image/png', buffer:await page.screenshot()};
+      await picker.setInputFiles({...sample, mimeType:'text/plain'});
+      assert.match(await page.locator('#file-error').innerText(), /PNG/);
+      await picker.setInputFiles(Array(6).fill(sample));
+      assert.match(await page.locator('#file-error').innerText(), /five/);
+      await picker.setInputFiles({...sample,buffer:Buffer.from('broken')});
+      await page.getByText('An image could not be opened.', {exact:false}).waitFor();
+      await picker.setInputFiles([sample, sample]);
+      await page.locator('#previews button').nth(1).click();
+      assert.equal(await page.locator('#previews img').count(),1);
+      const jpg = (await page.screenshot({type:'jpeg'})).toString('base64');
+      await page.locator('#drop-zone').evaluate((zone, encoded) => {
+        const transfer = new DataTransfer();
+        const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+        transfer.items.add(new File([bytes], 'screen.jpg', {type:'image/jpeg'}));
+        zone.dispatchEvent(new DragEvent('drop', {dataTransfer:transfer, bubbles:true}));
+      }, jpg);
+      await page.locator('#previews img').nth(1).waitFor();
+      const endpoint = 'http://127.0.0.1:18080/**';
+      await page.route(endpoint, r => r.fulfill({ status:403, contentType:'application/json',
+        body:JSON.stringify({error:{code:403,message:'Test interruption',status:'PERMISSION_DENIED'}}) }));
+      await click('send-feedback');
+      await alert('try again');
+      await page.unroute(endpoint);
+      assert.equal(await body.inputValue(), '  More time for questions.  ');
+      assert.equal(await page.locator('#previews img').count(), 2);
+      assert.equal((await records(email, 'feedback')).length, 0);
+    }
+    await click('send-feedback');
+    await title('Feedback sent');
+    const messages = await records(email, 'feedback');
+    assert.equal(messages.length, 1);
+    const [submission] = messages;
+    assert.equal(submission.message.stringValue, 'More time for questions.');
+    assert.equal(submission.name.stringValue, isStudent ? 'Test Participant' : '');
+    assert(submission.uid.stringValue && submission.createdAt.timestampValue);
+    const images = submission.screenshots.arrayValue.values || [];
+    assert.equal(images.length, isStudent ? 2 : 0);
+    for (const image of images) assert(image.bytesValue.startsWith('/9j/'));
+    await click('feedback-done');
+    await title('You’re registered');
+    assert.deepEqual(await records(email), [confirmed]);
+    console.log(suffix + ' passed private feedback checks');
     await profileMenu.click();
     await profileEdit.click();
     await title('Edit registration');
@@ -314,6 +370,16 @@ try {
     await page.locator('.nav-toggle').click();
     await profileMenu.click();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await feedback.getAttribute('href'), 'account.html#feedback-form');
+    await feedback.click();
+    await title('Send feedback');
+    assert.equal(await body.inputValue(), '');
+    assert.equal(await page.locator('#previews li').count(), 0);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await click('cancel-feedback');
+    await title('You’re registered');
+    await page.locator('.nav-toggle').click();
+    await profileMenu.click();
     await profileEdit.click();
     await title('Edit registration');
     assert.equal(await page.locator('[name=workExperience]').inputValue(), '0');
@@ -439,6 +505,6 @@ try {
   console.log('Account deletion passed cancellation, password, retention, session and re-registration checks');
   assert.deepEqual(errors, []);
 } catch (error) {
-  console.error('Screen:', await page.locator('h1').innerText(), await page.locator('#description').innerText(), await page.locator('#message').innerText(), errors);
+  console.error('Screen:', page.url(), await page.locator('h1, #description, #message').allInnerTexts(), errors);
   throw error;
 } finally { await browser.close(); server.close(); }

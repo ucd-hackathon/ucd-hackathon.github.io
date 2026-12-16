@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from '../choices.mjs';
 const require = createRequire(import.meta.url);
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, setLogLevel } = require('firebase/firestore');
+const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, setLogLevel, Bytes } = require('firebase/firestore');
 setLogLevel('silent');
 const env = await initializeTestEnvironment({ projectId: 'demo-ucd-hackathon', firestore: { host: '127.0.0.1', port: 18080 } });
 const uid = 'test-' + Date.now();
@@ -98,6 +98,9 @@ try {
     }
   }
   await allow(getDoc(ref(owner)));
+  const feedbackRef = db => doc(collection(db, 'feedback'));
+  const feedback = {uid, email, name:'', message:'More time for questions.', screenshots:[], createdAt:serverTimestamp()};
+  await deny(setDoc(feedbackRef(owner), feedback));
   for (const change of inconsistent) {
     await deny(setDoc(ref(pending), { ...data, ...change }));
     await deny(setDoc(ref(owner), { ...data, ...change, ...confirm }));
@@ -105,6 +108,7 @@ try {
   await deny(setDoc(ref(invalidVerification), data));
   await deny(setDoc(ref(owner), data));
   await allow(setDoc(ref(pending), data));
+  await deny(setDoc(feedbackRef(owner), feedback));
   await deny(updateDoc(ref(owner), {workExperience: 3}));
   await deny(updateDoc(ref(owner), {confirmedAt: new Date(1)}));
   for (const db of restricted) {
@@ -117,6 +121,34 @@ try {
   }
   await deny(setDoc(doc(owner, 'registrations', uid, 'extra', 'test'), data));
   await allow(updateDoc(ref(owner), confirm));
+  const receipt = feedbackRef(owner);
+  const bytes = size => Bytes.fromUint8Array(new Uint8Array(size));
+  const five = Array(5).fill(bytes(10));
+  await allow(setDoc(receipt, feedback));
+  await allow(setDoc(feedbackRef(owner), {...feedback, name:'Participant', screenshots:five, message:'a'.repeat(6000)}));
+  await allow(setDoc(feedbackRef(owner), {...feedback, screenshots:[bytes(900000)]}));
+  for (const db of restricted) await deny(setDoc(feedbackRef(db), feedback));
+  for (const db of [...restricted, owner]) {
+    const stored = doc(db, 'feedback', receipt.id);
+    await deny(getDoc(stored));
+    await deny(getDocs(collection(db, 'feedback')));
+    await deny(updateDoc(stored, {message:'Changed'}));
+    await deny(deleteDoc(stored));
+  }
+  await deny(setDoc(doc(owner, 'feedback', 'unexpected'), feedback));
+  await deny(setDoc(doc(receipt, 'other', 'upload'), {bytes:bytes(5)}));
+  for (const key of Object.keys(feedback)) {
+    const missing = {...feedback};
+    delete missing[key];
+    await deny(setDoc(feedbackRef(owner), missing));
+  }
+  for (const change of [{uid:'someone-else'}, {email:'different@ucd.ie'}, {name:'a'.repeat(101)},
+      {name:42}, {message:''}, {message:' \n\t '}, {message:'a'.repeat(6001)}, {message:{}},
+      {createdAt:new Date(1)}, {public:true}, {screenshots:'url'}, {screenshots:[bytes(0)]},
+      {screenshots:[bytes(900001)]}, {screenshots:[...five,bytes(1)]},
+      {screenshots:[...five.slice(0,4), 'bad']}, {screenshots:[...five.slice(0,4),bytes(180001)]}]) {
+    await deny(setDoc(feedbackRef(owner), {...feedback, ...change}));
+  }
   const edit = {workExperience: 5};
   await allow(updateDoc(ref(owner), edit));
   for (const db of restricted) {

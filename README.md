@@ -74,8 +74,33 @@ The web configuration is public. Never put admin credentials in this repository.
 Login lasts for the current tab by default. Ticking **Stay logged in until you logout**
 keeps the session in that browser across visits. Use this only on a trusted device.
 Firebase saves the session only after email verification and registration are complete.
-Use **My Profile** to edit your registration, open a feedback email addressed to
-the organisers, or log out. Both pages use the menu in `profile-menu.mjs`.
+Use **My Profile** to edit your registration, send private feedback or log out.
+Both pages use the menu in `profile-menu.mjs`.
+
+### Private feedback
+
+Verified participants with confirmed registrations can submit feedback at
+[Send feedback](https://ucd-hackathon.github.io/account.html#feedback-form).
+One document in the **feedback** collection holds the message, optional name,
+verified account email, UID, server time and up to five screenshots. The browser
+resizes PNG and JPEG files (10 MB each at most) into JPEG bytes with a shared
+900,000-byte budget. There are no public file URLs. The website can create
+records only. It cannot retrieve, list, edit or delete them.
+
+Authorised organisers can read messages in the [Firebase console](https://console.firebase.google.com/project/ucd-hackathon/firestore/databases/-default-/data/~2Ffeedback).
+For a screenshot preview, copy a document ID and run the local viewer from the site
+folder. It uses the organiser’s Firebase CLI login and requires Firestore read
+access through Google Cloud IAM. The viewer uses Firebase CLI 15.40.0 internals.
+
+```sh
+npm install --no-save --package-lock=false firebase-tools@15.40.0
+npx firebase login
+node tools/view-feedback.mjs DOCUMENT_ID
+```
+
+Open the one-time address on the same computer within two minutes. Close the tab
+after review. No feedback is exported to the public site or written to disk by the viewer.
+Account deletion does not delete submissions. Handle removal requests separately.
 
 ### Organiser view
 
