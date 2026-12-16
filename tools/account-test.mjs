@@ -517,9 +517,19 @@ try {
   // Only test destructive actions against the demo Auth emulator.
   const users = async () => {
     const url = auth + '/identitytoolkit.googleapis.com/v1/projects/' + project + '/accounts:batchGet';
-    const response = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
-    assert.equal(response.status, 200);
-    return (await response.json()).users || [];
+    // The bulk reminder fixtures can fill the emulator's first page.
+    const all = [];
+    let token;
+    do {
+      const params = new URLSearchParams({maxResults:'1000'});
+      if (token) params.set('nextPageToken',token);
+      const response = await fetch(url + '?' + params, { headers: { Authorization: 'Bearer owner' } });
+      assert.equal(response.status, 200);
+      const page = await response.json();
+      all.push(...(page.users || []));
+      token = page.nextPageToken;
+    } while (token);
+    return all;
   };
   const original = await records(interrupted);
   const account = (await users()).find(u => u.email === interrupted);
