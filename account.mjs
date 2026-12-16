@@ -5,7 +5,7 @@ const form = byId('account');
 const { email, password } = form.elements;
 const fullName = form.elements.namedItem('name');
 const domain = /^[^\s@]+@ucd(?:connect)?\.ie$/i;
-const domainHelp = 'Enter a UCD email ending in @ucdconnect.ie or @ucd.ie.';
+const domainHelp = 'Enter your full UCD email address ending in @ucdconnect.ie or @ucd.ie.';
 const message = byId('message');
 let firebase, mode, busy = false, verifiedUser;
 
@@ -225,12 +225,16 @@ async function submit() {
   if (warning) notify(warning, true);
 }
 
+function validateEmail() {
+  email.setCustomValidity(email.value && !domain.test(email.value.trim()) ? domainHelp : '');
+}
+email.addEventListener('invalid', validateEmail);
 form.addEventListener('input', event => {
   if (event.target.type !== 'checkbox') event.target.setCustomValidity('');
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
-  if (!domain.test(email.value.trim())) email.setCustomValidity(domainHelp);
+  validateEmail();
   if (!fullName.disabled && !fullName.value.trim()) fullName.setCustomValidity('Enter your full name.');
   if (form.reportValidity()) perform(submit);
 });

@@ -31,10 +31,9 @@
       <fieldset id="fields">
         <legend class="skip">Account details</legend>
         <div class="credentials">
-          <label>UCD email
+          <label>Full UCD email address
             <input name="email" type="email" autocomplete="username" maxlength="254" required
-              aria-describedby="domain" autocapitalize="none" spellcheck="false">
-            <small id="domain">@ucdconnect.ie or @ucd.ie</small>
+              placeholder="name@ucdconnect.ie" autocapitalize="none" spellcheck="false">
           </label>
           <label id="password-label">Hackathon password
             <input name="password" type="password" autocomplete="current-password" maxlength="4096" required>
@@ -127,6 +126,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="account.mjs?v=programmes"></script>
+  <script type="module" src="account.mjs?v=full-email"></script>
 </body>
 </html>
