@@ -49,7 +49,7 @@ export const choices = {
     'Entertainment & Media', 'Government & Public Sector', 'Healthcare & Pharmaceuticals',
     'Hospitality & Tourism', 'Insurance', 'Legal Services', 'Logistics & Transportation',
     'Marketing & Advertising', 'Non-profit & NGO', 'Technology & Software',
-    'Telecommunications', 'Other'],
+    'Telecommunications', 'Other', 'Not applicable'],
   englishFluency: ['Native speaker', 'Fluent', 'Advanced', 'Intermediate', 'Basic'],
   ucdAffiliation: ['Student', 'Faculty', 'Professional staff', 'Researcher', 'Other'],
   negotiationExperience: ['None', 'Limited — occasional personal negotiations',

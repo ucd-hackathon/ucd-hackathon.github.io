@@ -1,4 +1,4 @@
-import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=experience';
+import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=industry';
 import { showProfile } from './profile-menu.mjs?v=registrations1';
 import { showInbox } from './admin.mjs?v=2';
 import { showFeedback, onFeedback, collectFeedback } from './feedback.mjs?v=1';
@@ -113,8 +113,17 @@ function suggest(select, value) {
   select.value = value;
 }
 
+const { industry, workExperience } = form.elements;
+function syncIndustry() {
+  const noExperience = occupation.value === 'Student' && workExperience.valueAsNumber === 0;
+  suggest(industry, noExperience ? 'Not applicable' : '');
+}
+workExperience.addEventListener('input', syncIndustry);
+industry.addEventListener('change', () => automatic.delete(industry));
+
 function syncExperience(source) {
   suggest(occupation, ucdAffiliation.value === 'Student' ? 'Student' : '');
+  syncIndustry();
   // Only an explicit “Never” can suggest fluency, so the two defaults cannot sustain each other.
   const neverGenerative = generativeAiUse.value === 'Never' && !automatic.has(generativeAiUse);
   suggest(aiFluency, neverGenerative ? choices.aiFluency[0] : '');
