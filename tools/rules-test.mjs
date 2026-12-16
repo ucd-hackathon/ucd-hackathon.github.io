@@ -7,17 +7,29 @@ setLogLevel('silent');
 const env = await initializeTestEnvironment({ projectId: 'demo-ucd-hackathon', firestore: { host: '127.0.0.1', port: 18080 } });
 const uid = 'test-' + Date.now();
 const email = uid + '@ucd.ie';
-const as = (id, verified, addr = email) => env.authenticatedContext(id, {
-  email: addr, email_verified: verified, firebase: { sign_in_provider: 'password' }
+const as = (id, verified, addr = email, provider = 'password') => env.authenticatedContext(id, {
+  email: addr, email_verified: verified, firebase: { sign_in_provider: provider }
 }).firestore();
 const ref = db => doc(db, 'registrations', uid);
 const guest = env.unauthenticatedContext().firestore();
 const pending = as(uid, false);
 const owner = as(uid, true);
 const other = as('other', true, 'other@ucdconnect.ie');
+const sameEmail = as(uid + '-replacement', true);
+const otherProvider = as(uid, true, email, 'google.com');
+const mismatchedEmail = as(uid, true, 'different@ucd.ie');
+const invalidVerification = as(uid, 'true');
+const restricted = [guest, pending, other, sameEmail, otherProvider, mismatchedEmail, invalidVerification];
+const automatic = [
+  {agentUses: [exclusiveUses[0]], agentAutonomy: 'I have never used an AI agent'},
+  {agentUses: [exclusiveUses[1]], agentAutonomy: 'I am unsure'}
+];
+const inconsistent = automatic.flatMap(pair => choices.agentAutonomy
+  .filter(answer => answer !== pair.agentAutonomy)
+  .map(answer => ({ ...pair, agentAutonomy: answer })));
 const data = { email, aiTraining, workExperience: 0, createdAt: serverTimestamp(),
   confirmedAt: null, ...Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])),
-  ucdAffiliation: 'Faculty', agentUses };
+  ucdAffiliation: 'Faculty', agentUses, agentAutonomy: 'Gathering information only' };
 const confirm = { confirmedAt: serverTimestamp() };
 let checks = 0;
 async function deny(op) { await assertFails(op); checks++; }
@@ -27,7 +39,11 @@ try {
   await deny(getDocs(collection(owner, 'registrations')));
   await deny(setDoc(ref(guest), data));
   await deny(setDoc(ref(other), { ...data, email: 'other@ucdconnect.ie', ...confirm }));
-  for (const addr of ['a@example.org','x@ucd.ie.net','test@sub.ucd.ie','a@b@ucd.ie','x y@ucdconnect.ie']) {
+  for (const db of [sameEmail, otherProvider]) {
+    await deny(setDoc(ref(db), { ...data, ...confirm }));
+  }
+  for (const addr of ['a@example.org','x@ucd.ie.net','test@sub.ucd.ie','a@b@ucd.ie','x y@ucdconnect.ie',
+      'x'.repeat(249) + '@ucd.ie']) {
     await deny(setDoc(ref(as(uid, true, addr)), { ...data, email: addr, ...confirm }));
   }
   for (const change of [{name:'Test Person'},{academicDiscipline:'Business'},{workExperience:51},{workExperience:-1},
@@ -40,7 +56,8 @@ try {
     delete copy[key];
     await deny(setDoc(ref(pending), copy));
   }
-  for (const bad of [[], 'None', ['unknown'], ['None',aiTraining[0]], [aiTraining[0],aiTraining[0]]]) {
+  for (const bad of [[], 'None', ['unknown'], ['None',aiTraining[0]], [aiTraining[0],aiTraining[0]],
+      [{value:aiTraining[0]}], [...aiTraining,'Other']]) {
     await deny(setDoc(ref(pending), { ...data, aiTraining:bad }));
   }
   for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency","agentAutonomy"]) {
@@ -58,7 +75,7 @@ try {
       {programme, programmeType:'MSc'}]) {
     await deny(setDoc(ref(pending), { ...data, ...change }));
   }
-  for (const bad of [[], 'Other', ['unknown'], [agentUses[0],agentUses[0]], exclusiveUses,
+  for (const bad of [[], 'Other', ['unknown'], [agentUses[0],agentUses[0]], exclusiveUses, [true], [...agentUses,'Other'],
       ...exclusiveUses.map(x => [x,agentUses[0]])]) {
     await deny(setDoc(ref(pending), { ...data, agentUses:bad }));
   }
@@ -68,12 +85,20 @@ try {
       const key = uid + '-student-' + serial++;
       const d = doc(as(key, false), 'registrations', key);
       await allow(setDoc(d, { ...data, ...student, programmeType, programme,
-        agentUses:[exclusiveUses[serial % 2]] }));
+        ...automatic[serial % 2] }));
     }
   }
   await allow(getDoc(ref(owner)));
+  for (const change of inconsistent) {
+    await deny(setDoc(ref(pending), { ...data, ...change }));
+    await deny(setDoc(ref(owner), { ...data, ...change, ...confirm }));
+  }
+  await deny(setDoc(ref(invalidVerification), data));
+  await deny(setDoc(ref(owner), data));
   await allow(setDoc(ref(pending), data));
-  for (const db of [pending, other, guest]) {
+  await deny(updateDoc(ref(owner), {workExperience: 3}));
+  await deny(updateDoc(ref(owner), {confirmedAt: new Date(1)}));
+  for (const db of restricted) {
     await deny(getDoc(ref(db)));
     await deny(updateDoc(ref(db), confirm));
     await deny(deleteDoc(ref(db)));
@@ -85,15 +110,29 @@ try {
   await allow(updateDoc(ref(owner), confirm));
   const edit = {workExperience: 5};
   await allow(updateDoc(ref(owner), edit));
-  for (const db of [pending, other, guest, as(uid,true,'different@ucd.ie')]) {
+  for (const db of restricted) {
+    await deny(getDoc(ref(db)));
     await deny(updateDoc(ref(db), {workExperience: 6}));
+    await deny(deleteDoc(ref(db)));
   }
+  await deny(getDocs(collection(owner, 'registrations')));
+  await deny(getDoc(doc(owner, 'registrations', uid, 'extra', 'test')));
+  await deny(getDoc(doc(owner, 'other', uid)));
+  await deny(setDoc(doc(owner, 'other', uid), data));
+  for (const key of Object.keys(data)) await deny(updateDoc(ref(owner), {[key]:deleteField()}));
+  for (const change of inconsistent) await deny(updateDoc(ref(owner), change));
+  for (const pair of automatic) await allow(updateDoc(ref(owner), pair));
+  await deny(updateDoc(ref(owner), {agentAutonomy:'Recommending decisions'}));
+  await allow(updateDoc(ref(owner), {agentUses, agentAutonomy:data.agentAutonomy}));
   for (const change of [{admin:true},{name:'New'},{email:'different@ucd.ie'}, {confirmedAt:null},
-    {createdAt:serverTimestamp()}, {workExperience:51}, {age:deleteField()}, {agentUses:[]},
+    {createdAt:serverTimestamp()}, {workExperience:51}, {workExperience:0.5}, {agentUses:[]},
+    {uid}, {age:['18-24']}, {gender:{value:'Male'}}, {aiTraining: ['Other','Other']},
     {aiTraining:['None',aiTraining[0]]}, student, {programme:'Unknown'}]) {
     await deny(updateDoc(ref(owner), change));
   }
   await allow(updateDoc(ref(owner), {...student, programmeType:'MSc', programme}));
+  await deny(updateDoc(ref(owner), {programmeType:'MBA'}));
+  await deny(updateDoc(ref(owner), {programme:deleteField()}));
   await deny(updateDoc(ref(owner), {ucdAffiliation:'Faculty'}));
   await allow(updateDoc(ref(owner), {ucdAffiliation:'Faculty', programme:deleteField(), programmeType:deleteField()}));
   await deny(updateDoc(ref(owner), confirm));
@@ -101,6 +140,22 @@ try {
   await allow(getDoc(ref(owner)));
   const id = uid + '-recovered', addr = id + '@ucdconnect.ie';
   await allow(setDoc(doc(as(id,true,addr), 'registrations', id), { ...data, email:addr, workExperience:50, ...confirm }));
+  // Exercise the longest validation path on both verified creation and editing.
+  const fullId = uid + '-full';
+  const full = doc(as(fullId, true), 'registrations', fullId);
+  const fullStudent = {...student, programmeType:'MSc', programme:programmes.MSc.at(-1),
+    nationality:choices.nationality.at(-1), country:choices.country.at(-1)};
+  await allow(setDoc(full, {...data, ...fullStudent, ...automatic[1], ...confirm}));
+  await allow(updateDoc(full, {...fullStudent, agentUses, agentAutonomy:data.agentAutonomy}));
+  // A pre-existing pending registration can be confirmed unchanged. A subsequent
+  // edit requires the current form's values and cannot alter the timestamps.
+  const legacyId = uid + '-legacy-authority';
+  const legacy = doc(as(legacyId, true), 'registrations', legacyId);
+  await env.withSecurityRulesDisabled(ctx =>
+    setDoc(doc(ctx.firestore(), 'registrations', legacyId), {...data, ...inconsistent[0]}));
+  await allow(updateDoc(legacy, confirm));
+  await deny(updateDoc(legacy, edit));
+  await allow(updateDoc(legacy, {...edit, ...automatic[0]}));
   for (const [i, highestCompletedEducation] of choices.highestCompletedEducation.entries()) {
     const key = uid + '-education-' + i;
     await allow(setDoc(doc(as(key, false), 'registrations', key), { ...data, highestCompletedEducation }));

@@ -12,6 +12,8 @@ service cloud.firestore {
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid
         && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email_verified is bool
         && request.auth.token.email.size() <= 254
         && request.auth.token.email.matches('^[^@\\s]+@ucd(connect)?[.]ie$');
     }
@@ -54,16 +56,19 @@ service cloud.firestore {
           "Other exchange"],
         "Other": ["Other taught programme", "Other research programme", "Other programme"]
       };
-      return data.programmeType in courses && data.programme in courses[data.programmeType];
+      return data.programmeType is string && data.programmeType in courses
+        && data.programme in courses[data.programmeType];
     }
-    function validUses(uses) {
+    function validUses(uses, authority) {
       return uses is list && uses.size() > 0 && uses.size() <= 11
         && uses.toSet().size() == uses.size()
         && (uses.hasOnly(["Shopping online", "Selling products to others", "Researching a topic",
             "Studying or practising skills", "Writing or editing content", "Coding or debugging",
             "Analysing data", "Managing email or calendars", "Planning or booking travel",
             "Automating work tasks", "Other"]) ||
-          (uses.size() == 1 && uses[0] in ["I haven’t used AI agents", "I’m not sure whether I’ve used one"]));
+          // The form derives authority for these two mutually exclusive answers.
+          (uses == ["I haven’t used AI agents"] && authority == "I have never used an AI agent") ||
+          (uses == ["I’m not sure whether I’ve used one"] && authority == "I am unsure"));
     }
     function validTraining(training) {
       return training is list && training.size() > 0 && training.size() <= 7
@@ -117,7 +122,7 @@ service cloud.firestore {
         && data.generativeAiUse in ["Never", "Less than monthly", "Monthly", "Weekly", "Daily",
           "Multiple times daily"]
         && data.agentBuildingExperience in counts && data.ragBuildingExperience in counts
-        && validUses(data.agentUses)
+        && validUses(data.agentUses, data.agentAutonomy)
         && (data.ucdAffiliation == 'Student' ? validProgramme(data)
             : !data.keys().hasAny(['programmeType', 'programme']));
     }
@@ -130,22 +135,24 @@ service cloud.firestore {
         'aiFluency','aiTraining','agentAutonomy'];
     }
     function valid(data) {
+      // Reuse the country list to stay within the rules evaluation budget.
+      let countries = nationalityOptions();
       return validProfile(data)
         && data.email == request.auth.token.email
         && data.workExperience is int && data.workExperience >= 0 && data.workExperience <= 50
         && data.createdAt is timestamp
         && (data.confirmedAt == null || data.confirmedAt is timestamp)
         && data.age in ageOptions() && data.gender in genderOptions()
-        && data.nationality in nationalityOptions() && data.country in nationalityOptions()
+        && data.nationality in countries && data.country in countries
         && data.highestCompletedEducation in educationOptions() && data.occupation in occupationOptions()
         && data.industry in industryOptions() && data.englishFluency in englishFluencyOptions();
     }
     function validUpdate(before, after) {
       let changed = after.diff(before).affectedKeys();
       // Older pending forms can still be confirmed without changing any answers.
-      return before.confirmedAt == null
+      return before.createdAt is timestamp && (before.confirmedAt == null
         ? after.confirmedAt == request.time && changed.hasOnly(['confirmedAt'])
-        : changed.hasOnly(answerFields()) && valid(after);
+        : before.confirmedAt is timestamp && changed.hasOnly(answerFields()) && valid(after));
     }
     match /registrations/{uid} {
       allow get: if isOwner(uid) && verified()
