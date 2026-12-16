@@ -79,56 +79,53 @@ function checklist(id, name, options, exclusive) {
 const uses = checklist('uses', 'agentUses', agentUses, exclusiveUses);
 const training = checklist('training', 'aiTraining', aiTraining, ['None']);
 
-const { occupation, aiFluency, generativeAiUse, agentAutonomy, agentBuildingExperience } = form.elements;
+const { occupation, aiFluency, generativeAiUse, agentAutonomy, agentBuildingExperience, ragBuildingExperience } = form.elements;
 const [noAgentUse, unsureAgentUse] = exclusiveUses;
 const [neverUsedAgent] = choices.agentAutonomy;
 const automatic = new Set();
 
-// Clear only defaults supplied by the form when their source answer changes.
-function pair(select, value, editable = false) {
-  select.disabled = byId('profile').hidden || (!!value && !editable);
-  if (value) {
-    if (editable && select.value && !automatic.has(select)) return;
-    automatic.add(select);
-  } else if (!automatic.delete(select)) return;
-  select.value = value || '';
+// Only fill blanks or replace a suggestion the participant hasn't edited.
+function suggest(select, value) {
+  if (select.value && !automatic.has(select)) return;
+  if (value) automatic.add(select);
+  else automatic.delete(select);
+  select.value = value;
 }
 
-function syncExperience() {
-  pair(occupation, ucdAffiliation.value === 'Student' ? 'Student' : '', true);
+function syncExperience(source) {
+  suggest(occupation, ucdAffiliation.value === 'Student' ? 'Student' : '');
   const noTools = aiFluency.value === choices.aiFluency[0];
-  pair(generativeAiUse, noTools ? 'Never' : '');
+  suggest(generativeAiUse, noTools ? 'Never' : '');
+  suggest(ragBuildingExperience, noTools ? 'Never' : '');
+
+  // A manually selected authority can suggest non-use too. Don't let an
+  // automatically supplied authority keep its own source checked.
   const group = byId('uses');
-  group.disabled = noTools;
-  byId('fluency-note').hidden = !noTools;
-  if (noTools && !uses.selected().includes(noAgentUse)) {
-    uses.restore([noAgentUse]);
-    automatic.add(group);
-  } else if (!noTools && automatic.delete(group)) {
+  const manualNever = agentAutonomy.value === neverUsedAgent && !automatic.has(agentAutonomy);
+  if (noTools || manualNever) {
+    if (!uses.selected().length && (source === aiFluency || source === agentAutonomy)) {
+      uses.restore([noAgentUse]);
+      automatic.add(group);
+    }
+  } else if (automatic.delete(group)) {
     uses.restore([]);
   }
   uses.validate();
 
   const [use] = uses.selected();
   const none = use === noAgentUse;
-  const unsure = use === unsureAgentUse;
-  const activity = !!use && !none && !unsure;
-  agentAutonomy.options[1].disabled = activity;
-  if (activity && agentAutonomy.value === neverUsedAgent) agentAutonomy.value = '';
-  pair(agentAutonomy, none ? neverUsedAgent : unsure ? 'I am unsure' : '');
-  pair(agentBuildingExperience, none ? 'Never' : '');
+  suggest(agentAutonomy, none ? neverUsedAgent : use === unsureAgentUse ? 'I am unsure' : '');
+  suggest(agentBuildingExperience, none ? 'Never' : '');
   notes.forEach(refresh => refresh());
 }
-occupation.addEventListener('change', () => automatic.delete(occupation));
-ucdAffiliation.addEventListener('change', syncExperience);
-aiFluency.addEventListener('change', syncExperience);
-byId('uses').addEventListener('change', syncExperience);
-agentAutonomy.addEventListener('change', () => {
-  if (agentAutonomy.value === neverUsedAgent) {
-    uses.restore([noAgentUse]);
-    syncExperience();
-  }
-});
+
+for (const field of [ucdAffiliation, occupation, aiFluency, generativeAiUse, byId('uses'),
+                     agentAutonomy, agentBuildingExperience, ragBuildingExperience]) {
+  field.addEventListener('change', () => {
+    automatic.delete(field);
+    syncExperience(field);
+  });
+}
 form.addEventListener('reset', () => automatic.clear());
 
 // Show the full selection when a native dropdown is too narrow for the answer.

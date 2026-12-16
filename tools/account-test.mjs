@@ -133,55 +133,50 @@ try {
   const neverUsed = 'I have never used an AI agent';
   const noUse = page.getByRole('checkbox', { name: 'I haven’t used AI agents', exact: true });
   const unsure = page.getByRole('checkbox', { name: 'I’m not sure whether I’ve used one', exact: true });
-  await builds.selectOption('Once');
-  await rag.selectOption('2–5 times');
   await unsure.check();
-  assert.equal(await builds.inputValue(), 'Once');
-  assert(await builds.isEnabled());
   assert.equal(await autonomy.inputValue(), 'I am unsure');
-  assert(await autonomy.isDisabled());
-  await unsure.uncheck();
-  assert(await autonomy.evaluate(el => !el.disabled && el.validity.valueMissing));
-  await unsure.check();
+  assert(await builds.evaluate(el => el.validity.valueMissing));
   await noUse.check();
   assert.equal(await autonomy.inputValue(), neverUsed);
-  assert(await autonomy.isDisabled());
   assert.equal(await builds.inputValue(), 'Never');
-  assert(await builds.isDisabled());
-  assert.equal(await rag.inputValue(), '2–5 times');
+  assert.equal(await rag.inputValue(), '');
   await noUse.uncheck();
-  assert(await builds.evaluate(el => !el.disabled && el.validity.valueMissing));
+  assert(await builds.evaluate(el => el.validity.valueMissing));
   await fluency.selectOption(choices.aiFluency[0]);
-  assert(await noUse.isChecked() && await noUse.isDisabled());
-  assert.equal(await frequency.inputValue(), 'Never');
-  assert(await frequency.isDisabled());
-  assert.equal(await builds.inputValue(), 'Never');
+  assert(await noUse.isChecked() && await noUse.isEnabled());
+  for (const field of [frequency, builds, rag]) {
+    assert(await field.isEnabled());
+    assert.equal(await field.inputValue(), 'Never');
+  }
+  assert(await autonomy.isEnabled());
   await fluency.selectOption(choices.aiFluency[1]);
-  assert(await frequency.evaluate(el => !el.disabled && el.validity.valueMissing));
+  for (const field of [frequency, builds, rag, autonomy]) {
+    assert(await field.evaluate(el => el.validity.valueMissing));
+  }
   assert(!await noUse.isChecked());
   await autonomy.selectOption(neverUsed);
   assert(await noUse.isChecked());
-  await noUse.uncheck();
-  assert(await autonomy.isEnabled());
-  assert(await autonomy.evaluate(el => el.validity.valueMissing));
   await autonomy.selectOption('Recommending decisions');
-  assert(await uses.first().evaluate(el => !el.checkValidity()));
+  assert(!await noUse.isChecked());
+  await fluency.selectOption(choices.aiFluency[0]);
+  await frequency.selectOption('Weekly');
+  await builds.selectOption('Once');
+  await rag.selectOption('2–5 times');
   await uses.first().check();
   await uses.nth(1).check();
-  assert.equal(await autonomy.inputValue(), 'Recommending decisions');
   assert.equal(await page.locator('#uses :checked').count(), 2);
-  assert(await autonomy.evaluate(el => el.options[1].disabled));
-  await exclusive.first().check();
-  assert.equal(await autonomy.inputValue(), neverUsed);
-  await unsure.check();
-  assert.equal(await autonomy.inputValue(), 'I am unsure');
-  assert(await autonomy.isDisabled());
-  assert(await builds.evaluate(el => !el.disabled && el.validity.valueMissing));
-  assert.equal(await page.locator('#uses :checked').count(), 1);
-  await uses.first().check();
-  assert(await autonomy.evaluate(el => !el.disabled && el.validity.valueMissing));
   assert.equal(await page.locator('#exclusive :checked').count(), 0);
-  await uses.first().uncheck();
+  await fluency.selectOption(choices.aiFluency[1]);
+  await fluency.selectOption(choices.aiFluency[0]);
+  assert.equal(await page.locator('#uses :checked').count(), 2);
+  await exclusive.first().check();
+  await unsure.check();
+  assert.equal(await page.locator('#uses :checked').count(), 1);
+  assert.equal(await autonomy.inputValue(), 'Recommending decisions');
+  assert.equal(await builds.inputValue(), 'Once');
+  assert.equal(await rag.inputValue(), '2–5 times');
+  assert.equal(await frequency.inputValue(), 'Weekly');
+  await unsure.uncheck();
   assert(await uses.first().evaluate(el => !el.checkValidity()));
   for (const width of [320,375,640,899,920,1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -202,12 +197,19 @@ try {
       await type.selectOption('MSc');
       await course.selectOption(programmes.MSc[0]);
       await uses.first().check();
-      assert.equal(await autonomy.inputValue(), '');
+      await occupation.selectOption('Employed part-time');
       await autonomy.selectOption('Gathering information only');
       await builds.selectOption('Once');
       await uses.nth(1).check();
       await training.first().check();
       await training.nth(1).check();
+    }
+    if (!isStudent) {
+      await fluency.selectOption(choices.aiFluency[0]);
+      await builds.selectOption('Once');
+      await rag.selectOption('2–5 times');
+      await frequency.selectOption('Monthly');
+      await autonomy.selectOption('I am unsure');
     }
     const qualification = suffix === 'ucdconnect.ie' ? 'Secondary school' : 'Master’s degree (including MBA)';
     await education.selectOption(qualification);
@@ -233,15 +235,18 @@ try {
     assert(!('name' in saved) && !('academicDiscipline' in saved));
     assert.deepEqual(saved.aiTraining.arrayValue.values.map(x => x.stringValue),
       isStudent ? aiTraining.slice(0,2) : ['None']);
-    assert.equal(saved.agentBuildingExperience.stringValue, isStudent ? 'Once' : 'Never');
-    assert.equal(saved.agentAutonomy.stringValue, isStudent ? 'Gathering information only' : neverUsed);
-    for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency"]) {
+    assert.equal(saved.agentBuildingExperience.stringValue, 'Once');
+    if (isStudent) assert.equal(saved.occupation.stringValue, 'Employed part-time');
+    else assert.equal(saved.generativeAiUse.stringValue, 'Monthly');
+    assert.equal(saved.aiFluency.stringValue, choices.aiFluency.at(isStudent ? -1 : 0));
+    assert.equal(saved.agentAutonomy.stringValue, isStudent ? 'Gathering information only' : 'I am unsure');
+    for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules"]) {
       assert.equal(saved[field].stringValue, choices[field].at(-1));
     }
     assert.equal(saved.ucdAffiliation.stringValue, isStudent ? 'Student' : 'Other');
     assert.equal(saved.programmeType?.stringValue, isStudent ? 'MSc' : undefined);
     assert.equal(saved.programme?.stringValue, isStudent ? programmes.MSc[0] : undefined);
-    assert.equal(saved.ragBuildingExperience.stringValue, choices.ragBuildingExperience.at(-1));
+    assert.equal(saved.ragBuildingExperience.stringValue, isStudent ? choices.ragBuildingExperience.at(-1) : '2–5 times');
     assert.deepEqual(saved.agentUses.arrayValue.values.map(x => x.stringValue),
       isStudent ? agentUses.slice(0,2) : [exclusiveUses[0]]);
     await page.locator('#next .btn').click();
@@ -343,8 +348,10 @@ try {
     assert.equal(await page.locator('[name=workExperience]').inputValue(), '50');
     assert.equal(await education.inputValue(), qualification);
     assert.equal(await autonomy.inputValue(), confirmed.agentAutonomy.stringValue);
-    assert.equal(await autonomy.isDisabled(), !isStudent);
-    assert.equal(await builds.isDisabled(), !isStudent);
+    for (const field of [autonomy, builds, frequency, rag, occupation]) assert(await field.isEnabled());
+    assert.equal(await frequency.inputValue(), confirmed.generativeAiUse.stringValue);
+    assert.equal(await rag.inputValue(), confirmed.ragBuildingExperience.stringValue);
+    assert.equal(await occupation.inputValue(), confirmed.occupation.stringValue);
     assert.equal(await builds.inputValue(), confirmed.agentBuildingExperience.stringValue);
     assert.equal(await page.locator('#training :checked').count(), isStudent ? 2 : 1);
     assert.equal(await page.locator('#uses :checked').count(), isStudent ? 2 : 1);

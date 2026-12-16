@@ -24,14 +24,14 @@ const automatic = [
   {agentUses: [exclusiveUses[0]], agentAutonomy: 'I have never used an AI agent'},
   {agentUses: [exclusiveUses[1]], agentAutonomy: 'I am unsure'}
 ];
-const inconsistent = automatic.flatMap(pair => choices.agentAutonomy
+const overrides = automatic.flatMap(pair => choices.agentAutonomy
   .filter(answer => answer !== pair.agentAutonomy)
   .map(answer => ({ ...pair, agentAutonomy: answer })));
 const data = { email, aiTraining, workExperience: 0, createdAt: serverTimestamp(),
   confirmedAt: null, ...Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])),
   ucdAffiliation: 'Faculty', aiFluency:choices.aiFluency[1], agentUses, agentAutonomy: 'Gathering information only' };
 const noTools = { ...automatic[0], aiFluency:choices.aiFluency[0] };
-inconsistent.push(
+overrides.push(
   {...automatic[0], agentBuildingExperience:'Once'},
   {agentAutonomy:automatic[0].agentAutonomy},
   {...noTools, generativeAiUse:'Monthly'},
@@ -101,9 +101,12 @@ try {
   const feedbackRef = db => doc(collection(db, 'feedback'));
   const feedback = {uid, email, name:'', message:'More time for questions.', screenshots:[], createdAt:serverTimestamp()};
   await deny(setDoc(feedbackRef(owner), feedback));
-  for (const change of inconsistent) {
-    await deny(setDoc(ref(pending), { ...data, ...change }));
-    await deny(setDoc(ref(owner), { ...data, ...change, ...confirm }));
+  for (const [i, change] of overrides.entries()) {
+    for (const verified of [false, true]) {
+      const key = uid + '-override-' + i + '-' + verified;
+      await allow(setDoc(doc(as(key, verified), 'registrations', key),
+        { ...data, ...change, ...(verified ? confirm : {}) }));
+    }
   }
   await deny(setDoc(ref(invalidVerification), data));
   await deny(setDoc(ref(owner), data));
@@ -161,12 +164,12 @@ try {
   await deny(getDoc(doc(owner, 'other', uid)));
   await deny(setDoc(doc(owner, 'other', uid), data));
   for (const key of Object.keys(data)) await deny(updateDoc(ref(owner), {[key]:deleteField()}));
-  for (const change of inconsistent) await deny(updateDoc(ref(owner), change));
+  for (const change of overrides) await allow(updateDoc(ref(owner), change));
   await allow(updateDoc(ref(owner), {...automatic[1], agentBuildingExperience:'Once'}));
   await allow(updateDoc(ref(owner), {...noTools, agentBuildingExperience:'Never'}));
   await allow(updateDoc(ref(owner), {aiFluency:data.aiFluency}));
   for (const pair of automatic) await allow(updateDoc(ref(owner), pair));
-  await deny(updateDoc(ref(owner), {agentAutonomy:'Recommending decisions'}));
+  await allow(updateDoc(ref(owner), {agentAutonomy:'Recommending decisions'}));
   await allow(updateDoc(ref(owner), {agentUses, agentAutonomy:data.agentAutonomy}));
   for (const change of [{admin:true},{name:'New'},{email:'different@ucd.ie'}, {confirmedAt:null},
     {createdAt:serverTimestamp()}, {workExperience:51}, {workExperience:0.5}, {agentUses:[]},
@@ -196,9 +199,9 @@ try {
   const legacyId = uid + '-legacy-authority';
   const legacy = doc(as(legacyId, true), 'registrations', legacyId);
   await env.withSecurityRulesDisabled(ctx =>
-    setDoc(doc(ctx.firestore(), 'registrations', legacyId), {...data, ...inconsistent[0]}));
+    setDoc(doc(ctx.firestore(), 'registrations', legacyId), {...data, ...overrides[0]}));
   await allow(updateDoc(legacy, confirm));
-  await deny(updateDoc(legacy, edit));
+  await allow(updateDoc(legacy, edit));
   await allow(updateDoc(legacy, {...edit, ...automatic[0]}));
   for (const [i, highestCompletedEducation] of choices.highestCompletedEducation.entries()) {
     const key = uid + '-education-' + i;
