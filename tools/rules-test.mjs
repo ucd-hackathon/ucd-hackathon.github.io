@@ -134,6 +134,16 @@ try {
   const list = (db, size=10) => getDocs(query(collection(db, 'feedback'), limit(size)));
   await env.withSecurityRulesDisabled(ctx => setDoc(acl(ctx.firestore()), inboxOwner));
   await allow(getDoc(acl(admin)));
+  const reminder = db => doc(db, 'verificationReminders', uid);
+  const stamp = {attemptedAt: serverTimestamp()};
+  await deny(setDoc(reminder(admin), {...stamp, email}));
+  await deny(setDoc(reminder(admin), {attemptedAt:new Date(1)}));
+  await allow(setDoc(reminder(admin), stamp));
+  await allow(getDoc(reminder(admin)));
+  await deny(setDoc(reminder(admin), stamp));
+  await deny(deleteDoc(reminder(admin)));
+  await deny(getDocs(collection(admin,'verificationReminders')));
+  await env.withSecurityRulesDisabled(ctx => setDoc(reminder(ctx.firestore()), {attemptedAt:new Date(1)}));
   const registrations = (db, n=100) => getDocs(query(collection(db,'registrations'), limit(n)));
   await allow(registrations(admin));
   await deny(registrations(admin, 101));
@@ -154,12 +164,16 @@ try {
     await deny(deleteDoc(acl(db)));
     await deny(getDocs(collection(db, 'adminAccess')));
     if (db === admin) continue;
+    await deny(setDoc(reminder(db), stamp));
+    await deny(getDoc(reminder(db)));
     await deny(registrations(db));
     await deny(getDoc(acl(db)));
     await deny(list(db));
     await deny(getDoc(doc(db, 'feedback', receipt.id)));
   }
+  await allow(setDoc(reminder(admin), stamp));
   await env.withSecurityRulesDisabled(ctx => deleteDoc(acl(ctx.firestore())));
+  await deny(getDoc(reminder(admin)));
   await deny(registrations(admin));
   await deny(list(admin));
   await allow(setDoc(feedbackRef(owner), {...feedback, name:'Participant', screenshots:five, message:'a'.repeat(6000)}));

@@ -1,3 +1,4 @@
+import { reminderActions, resetReminders } from './reminders.mjs?v=1';
 const byId = id => document.getElementById(id);
 const panel = byId('registrations');
 const list = byId('reg-list');
@@ -69,7 +70,7 @@ function node(tag, value, className) {
   return el;
 }
 
-function details(row, labels) {
+function details(row, labels, reminders) {
   const item = node('details');
   const summary = node('summary');
   const title = node('span',row.email,'reg-email');
@@ -85,12 +86,15 @@ function details(row, labels) {
   pair('Registration confirmed',date(row.confirmed));
   pair('Firebase user ID',row.uid);
   if (row.registration !== 'No saved form') labels.forEach((label,i)=>pair(label,row.answers[i]));
-  item.append(summary, answers);
+  item.append(summary);
+  reminders.addButton(item,row);
+  item.append(answers);
   return item;
 }
 
 export function showRegistrations(firebase) {
   const current = ++generation;
+  resetReminders();
   const active = () => current === generation;
   panel.hidden = !firebase;
   list.replaceChildren();
@@ -105,6 +109,7 @@ export function showRegistrations(firebase) {
   firebase.readRegistrations(active).then(data => {
     if (!active()) return;
     const {rows,labels} = roster(data);
+    const reminders = reminderActions(rows,data.send,active,data.sender);
     let offset = 0;
     const total = data.forms.length;
     const verified = rows.filter(r=>r.verification==='Verified' && r.registration !== 'No saved form').length;
@@ -114,7 +119,7 @@ export function showRegistrations(firebase) {
       const term = search.value.trim().toLowerCase();
       const matches = rows.filter(r => (!filter.value || filter.value === r.verification) &&
         (!term || [r.email,r.uid,r.state,r.registration,...r.answers].join(' ').toLowerCase().includes(term)));
-      list.replaceChildren(...matches.slice(offset,offset+size).map(row=>details(row,labels)));
+      list.replaceChildren(...matches.slice(offset,offset+size).map(row=>details(row,labels,reminders)));
       previous.hidden = next.hidden = matches.length <= size;
       previous.disabled = !offset;
       next.disabled = offset+size >= matches.length;

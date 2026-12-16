@@ -11,6 +11,9 @@ export async function testSite(emulate = false) {
       const file = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
       if (!/^[\w./-]+$/.test(file) || file.includes('..') || !types[extname(file)]) throw Error();
       let data = await readFile(new URL('../' + file, import.meta.url));
+      if (emulate && file === 'sender.mjs') {
+        data = 'export async function prepareSender() {} export async function authorizeSender() {return "local-only";}';
+      }
       if (emulate && file === 'firebase.mjs') {
         data = data.toString().replace('ucd-hackathon\'', 'demo-ucd-hackathon\'')
           .replace('const {getFunctions,', 'const {connectFunctionsEmulator, getFunctions,')

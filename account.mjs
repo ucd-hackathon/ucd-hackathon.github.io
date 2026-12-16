@@ -1,6 +1,6 @@
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=industry';
-import { showProfile } from './profile-menu.mjs?v=registrations1';
-import { showInbox } from './admin.mjs?v=2';
+import { showProfile } from './profile-menu.mjs?v=reminders1';
+import { showInbox } from './admin.mjs?v=3';
 import { showFeedback, onFeedback, collectFeedback } from './feedback.mjs?v=1';
 
 const byId = id => document.getElementById(id);
@@ -542,7 +542,7 @@ window.addEventListener('pageshow', event => {
 });
 
 try {
-  firebase = await import('./firebase.mjs?v=registrations1');
+  firebase = await import('./firebase.mjs?v=reminders1');
   await perform(async () => {
     route();
     const user = await firebase.restore();

@@ -122,6 +122,30 @@ email when the page loaded. Unavailable means the account is missing or the
 address changed. A saved form can predate the first verified login. UCD accounts
 without a form are shown separately in the count and identified in the export.
 
+### Verification reminders
+
+Open an active unverified account for **Resend verification email**. The bulk
+button includes all active unverified UCD accounts in the loaded roster across
+pages and filters, including those without a form. Refresh first to include new
+registrations. Confirm the recipient or total, authorise the configured Google
+sender and keep the tab open until the results appear. Each message goes to
+one recipient. Check individual results before retrying an interrupted batch.
+
+The OAuth web client is restricted to the website origin. Its sole test user is
+the sender. The owner document holds the senderEmail and senderClientId fields
+privately. The app requests OpenID, email and Gmail send access. No refresh token,
+password or OAuth client secret is needed. A short-lived access token is passed to
+the callable only for the confirmed send. The function checks the Google identity,
+the admin session and each Firebase account. It generates a Firebase verification
+link just before sending and never returns it to the browser. The sender's Sent
+folder contains the outgoing links. Keep it private and do not open those links.
+
+The separate verification-sender identity only needs firebaseauth.users.get
+and firebaseauth.users.sendEmail. Firestore checks the caller's owner permission
+for an atomic timestamp under verificationReminders keyed by hashed UID. A new
+attempt is blocked for ten minutes, including after an uncertain delivery.
+The emulator uses a local test mailbox and never calls Gmail.
+
 ### Feedback console access
 
 Project operators with IAM access can also read messages in the [Firebase console](https://console.firebase.google.com/project/ucd-hackathon/firestore/databases/-default-/data/~2Ffeedback).
@@ -174,11 +198,12 @@ On Windows the tests use Chrome. On other platforms install Playwright Chromium.
 Run `node tools/check.mjs` and `node tools/smoke.mjs`, then
 
 ```sh
+node tools/reminders-test.cjs
 npx -y firebase-tools@latest emulators:exec --project demo-ucd-hackathon --only auth,firestore,functions "node tools/admin-test.mjs && node tools/account-test.mjs && node tools/rules-test.mjs"
 ```
 
 The tests use synthetic addresses and a local emulator mailbox. Update the
 allowlists in `firestore.rules` alongside changes to `choices.mjs`. After testing,
 deploy the rules and function with
-`npx -y firebase-tools@latest deploy --only firestore:rules,functions:registrationAccounts --project ucd-hackathon`.
+`npx -y firebase-tools@latest deploy --only firestore:rules,functions:registrationAccounts,functions:resendVerification --project ucd-hackathon`.
 The GitHub Pages deployment is separate.

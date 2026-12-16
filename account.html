@@ -15,7 +15,7 @@
   <script src="config.js"></script>
   <link rel="stylesheet" href="account.css?v=password1">
   <link rel="stylesheet" href="feedback.css?v=1">
-  <link rel="stylesheet" href="admin.css?v=2">
+  <link rel="stylesheet" href="admin.css?v=3">
 </head>
 <body id="top">
   <header class="site-header">
@@ -203,6 +203,21 @@
         <button type="button" class="btn btn-primary btn-sm" id="export-registrations" disabled>Export all to Excel</button>
       </div>
       <p id="reg-counts"></p>
+      <div id="reminder-bar" hidden>
+        <span id="reminder-eligible"></span>
+        <button type="button" class="btn btn-dark btn-sm" id="remind-all">Resend to all unverified</button>
+      </div>
+      <p id="reminder-summary" role="status"></p>
+      <dialog id="reminder-dialog" aria-labelledby="reminder-title" aria-describedby="reminder-recipients">
+        <h2 id="reminder-title">Resend verification email?</h2>
+        <p id="reminder-recipients"></p>
+        <p id="reminder-note">Each recipient gets a separate link. Recently contacted accounts are skipped for 10 minutes.</p>
+        <p id="reminder-progress" role="status"></p>
+        <div class="reminder-actions">
+          <button type="button" class="btn btn-dark btn-sm" id="cancel-reminder" autofocus>Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="confirm-reminder">Send email</button>
+        </div>
+      </dialog>
       <div class="reg-filters">
         <label>Search registrations<input id="reg-search" type="search" autocomplete="off" placeholder="Email, programme or answer"></label>
         <label>Email verification<select id="reg-filter">
@@ -266,6 +281,6 @@
     </form>
   </dialog>
   <script src="script.js?v=profile"></script>
-  <script type="module" src="account.mjs?v=industry"></script>
+  <script type="module" src="account.mjs?v=reminders1"></script>
 </body>
 </html>

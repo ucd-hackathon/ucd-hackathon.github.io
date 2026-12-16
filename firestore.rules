@@ -197,6 +197,14 @@ service cloud.firestore {
     match /adminAccess/owner {
       allow get: if ownsInbox();
     }
+    // Per-account cooldown shared across tabs. Never store addresses or verification links here.
+    match /verificationReminders/{uid} {
+      allow get: if ownsInbox();
+      allow create, update: if ownsInbox()
+        && request.resource.data.keys().hasOnly(['attemptedAt'])
+        && request.resource.data.attemptedAt == request.time
+        && (resource == null || request.time >= resource.data.attemptedAt + duration.value(10, 'm'));
+    }
     match /feedback/{id} {
       allow get: if ownsInbox();
       allow list: if ownsInbox() && request.query.limit <= 10;

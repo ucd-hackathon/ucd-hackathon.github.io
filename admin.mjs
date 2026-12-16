@@ -1,4 +1,4 @@
-import { showRegistrations } from './registrations.mjs?v=1';
+import { showRegistrations } from './registrations.mjs?v=2';
 const byId = id => document.getElementById(id);
 const inbox = byId('admin-inbox');
 const reports = byId('reports');

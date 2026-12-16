@@ -47,6 +47,9 @@ for (const token of [null,idToken]) {
   const response = await fetch('http://127.0.0.1:15001/'+project+'/europe-west1/registrationAccounts',
     {method:'POST',headers:{'Content-Type':'application/json',...authHeader},body:'{"data":{}}'});
   assert.equal(response.status,403);
+  const denied = await fetch('http://127.0.0.1:15001/'+project+'/europe-west1/resendVerification',
+    {method:'POST',headers:{'Content-Type':'application/json',...authHeader},body:'{"data":{"targets":[]}}'});
+  assert.equal(denied.status,403);
 }
 const {server,browser,url} = await testSite(true);
 try {
@@ -131,7 +134,27 @@ try {
   await page.selectOption('#reg-filter','Unverified');
   assert.equal(await page.locator('#reg-list details').count(),1);
   assert.match(await page.innerText('#reg-list'),/faculty@ucd.ie/);
+  const codes = async () => (await (await fetch('http://127.0.0.1:19099/emulator/v1/projects/'+project+'/oobCodes')).json()).oobCodes;
+  await page.click('#reg-list summary');
+  await page.click('.reminder-row button');
+  assert.match(await page.innerText('#reminder-recipients'),/faculty@ucd.ie/);
+  await page.click('#cancel-reminder');
+  assert.equal((await codes()).length,0);
+  await page.click('.reminder-row button');
+  await page.click('#confirm-reminder');
+  await page.waitForSelector('#reminder-summary:not(:empty)');
+  assert.match(await page.innerText('#reminder-summary'),/Verification email sent/);
+  const messages = await codes();
+  assert.equal(messages.length,1);
+  assert.equal(messages[0].email,'faculty@ucd.ie');
+  assert.equal(messages[0].requestType,'VERIFY_EMAIL');
+  await page.click('#remind-all');
+  await page.click('#confirm-reminder');
+  await page.waitForSelector('#reminder-dialog',{state:'hidden'});
+  assert.match(await page.innerText('#reminder-summary'),/1 recent/);
+  assert.equal((await codes()).length,1);
   await page.selectOption('#reg-filter','Verified');
+  assert.equal(await page.locator('.reminder-row button').count(),0);
   await page.fill('#reg-search','MSc Example');
   await page.click('#reg-list summary');
   assert.match(await page.innerText('#reg-list'),/Workshop/);
@@ -160,6 +183,31 @@ try {
   assert.equal(records.filter(r=>cell(r,'Registration')==='No saved form').length,1);
   assert.equal(records.filter(r=>cell(r,'Email verification')==='Unverified').length,1);
   assert(sheet.autoFilter && sheet.views[0].state==='frozen');
+  // Use more than a page of unverified accounts, then change two accounts after loading.
+  const pending = [];
+  for (let i=0;i<22;i++) pending.push(await fixture('pending'+i+'@ucdconnect.ie',false));
+  await page.click('#refresh-registrations');
+  await page.getByText('23 active accounts are unverified').waitFor();
+  for (const [localId,change] of [[pending[0],{emailVerified:true}],[pending[1],{disableUser:true}]]) {
+    const updated = await fetch(api+'/accounts:update',{method:'POST',headers,body:JSON.stringify({localId,...change})});
+    assert.equal(updated.status,200);
+  }
+  await page.fill('#reg-search','pending2@');
+  assert.equal(await page.locator('#reg-list details').count(),1);
+  await page.click('#reg-list summary');
+  await page.click('#remind-all');
+  assert.match(await page.innerText('#reminder-recipients'),/all 23/);
+  assert(await page.evaluate(()=>document.querySelector('#reminder-dialog').scrollWidth<=innerWidth));
+  await page.screenshot({path:'tools/shot-reminders-320.png'});
+  await page.click('#confirm-reminder');
+  await page.waitForSelector('#reminder-dialog',{state:'hidden',timeout:60000});
+  assert.match(await page.innerText('#reminder-summary'),/20 sent · 1 recent · 2 no longer eligible · 0 not confirmed/);
+  const received = await codes();
+  assert.equal(received.length,21);
+  assert.equal(new Set(received.map(m=>m.email)).size,21);
+  assert(received.every(m=>m.requestType==='VERIFY_EMAIL'));
+  assert(!received.some(m=>/^pending[01]@/.test(m.email)));
+  console.log('Resends passed cancellation, cooldown, stale status and bulk delivery across filters and pages');
   await page.setViewportSize({width:1280,height:820});
   console.log('Registration owner access, verification, search, mobile and complete Excel export passed');
   await page.click('.profile-menu summary');

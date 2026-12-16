@@ -73,7 +73,13 @@ export async function readRegistrations(isActive) {
     accounts.push(...data.accounts);
     cursor = data.cursor;
   } while (cursor);
-  return {forms, accounts};
+  const remind = httpsCallable(service, 'resendVerification', {timeout: 110000});
+  const send = async (targets, authorization) => {
+    const result = await remind({targets, authorization});
+    return result.data;
+  };
+  const settings = (await getDoc(doc(db,'adminAccess','owner'))).data();
+  return {forms, accounts, send, sender:{clientId:settings.senderClientId, email:settings.senderEmail}};
 }
 
 export async function sendFeedback(user, { message, name, screenshots }) {
