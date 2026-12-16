@@ -13,9 +13,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=profile">
   <script src="config.js"></script>
-  <link rel="stylesheet" href="account.css?v=profile">
+  <link rel="stylesheet" href="account.css?v=password1">
   <link rel="stylesheet" href="feedback.css?v=1">
-  <link rel="stylesheet" href="admin.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body id="top">
   <header class="site-header">
@@ -74,6 +74,7 @@
             </div>
             <input id="password" name="password" type="password" autocomplete="current-password" maxlength="4096" required>
             <small id="hint">Use at least 8 characters. Choose a new password unique to this event.</small>
+            <label class="show-password"><input type="checkbox" id="show-password" aria-controls="password" autocomplete="off"> Show password</label>
           </div>
         </div>
         <label id="remember" hidden>
@@ -191,6 +192,30 @@
       </fieldset>
     </form>
     <a class="btn btn-primary" id="feedback-done" href="#login" hidden>Back to my account</a>
+    <nav id="admin-nav" aria-label="Admin sections" hidden>
+      <a href="#admin">Feedback</a>
+      <a href="#admin/registrations">Registrations</a>
+    </nav>
+    <section id="registrations" aria-label="Registrations" hidden>
+      <div class="inbox-bar">
+        <h2>Registrations</h2>
+        <button type="button" class="btn btn-dark btn-sm" id="refresh-registrations">Refresh</button>
+        <button type="button" class="btn btn-primary btn-sm" id="export-registrations" disabled>Export all to Excel</button>
+      </div>
+      <p id="reg-counts"></p>
+      <div class="reg-filters">
+        <label>Search registrations<input id="reg-search" type="search" autocomplete="off" placeholder="Email, programme or answer"></label>
+        <label>Email verification<select id="reg-filter">
+          <option value="">All statuses</option><option>Verified</option><option>Unverified</option><option>Unavailable</option>
+        </select></label>
+      </div>
+      <p id="reg-info" role="status"></p>
+      <div id="reg-list"></div>
+      <div class="reg-pager">
+        <button type="button" class="btn btn-dark btn-sm" id="reg-prev">Previous</button>
+        <button type="button" class="btn btn-dark btn-sm" id="reg-next">Next</button>
+      </div>
+    </section>
     <section id="admin-inbox" aria-label="Feedback inbox" hidden>
       <div class="inbox-bar">
         <h2>Feedback</h2>
@@ -241,6 +266,6 @@
     </form>
   </dialog>
   <script src="script.js?v=profile"></script>
-  <script type="module" src="account.mjs?v=frequency-default"></script>
+  <script type="module" src="account.mjs?v=registrations1"></script>
 </body>
 </html>

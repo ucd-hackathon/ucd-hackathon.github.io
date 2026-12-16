@@ -1,6 +1,6 @@
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=experience';
-import { showProfile } from './profile-menu.mjs?v=inbox1';
-import { showInbox } from './admin.mjs?v=1';
+import { showProfile } from './profile-menu.mjs?v=registrations1';
+import { showInbox } from './admin.mjs?v=2';
 import { showFeedback, onFeedback, collectFeedback } from './feedback.mjs?v=1';
 
 const byId = id => document.getElementById(id);
@@ -176,7 +176,7 @@ const notes = longAnswers.map(name => {
 window.addEventListener('resize', () => notes.forEach(refresh => refresh()));
 
 const screens = {
-  admin: ['Admin', 'Private feedback from verified hackathon participants.'],
+  admin: ['Admin', 'Manage hackathon registrations and participant feedback.'],
   register: ['Register for the hackathon', 'All fields are required and would help us offer a better hackathon experience next year. We’ll send you a link to verify your UCD email.', 'Register'],
   login: ['Login', 'Use your UCD email and hackathon password.', 'Login'],
   reset: ['Reset password', 'Enter your UCD email to request a password reset link.', 'Send reset link'],
@@ -239,6 +239,8 @@ function show(next) {
   if (verifiedUser) email.value = verifiedUser.email;
   syncLogin();
   email.setCustomValidity('');
+  showPassword.checked = false;
+  password.type = 'password';
   byId('heading').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -306,7 +308,7 @@ async function access(user) {
     admin = true;
     verifiedUser = user;
     form.reset();
-    if (!/^#admin(?:\/[a-zA-Z0-9]{20})?$/.test(location.hash)) history.replaceState(null, '', '#admin');
+    if (!/^#admin(?:\/(?:registrations|[a-zA-Z0-9]{20}))?$/.test(location.hash)) history.replaceState(null, '', '#admin');
     show('admin');
     return;
   }
@@ -410,6 +412,11 @@ async function submit() {
   if (warning) notify(warning, true);
 }
 
+const showPassword = byId('show-password');
+showPassword.addEventListener('change', () => {
+  password.type = showPassword.checked ? 'text' : 'password';
+});
+
 function validateEmail() {
   email.setCustomValidity(email.value && !ownerLogin() && !domain.test(email.value.trim()) ? domainHelp : '');
 }
@@ -505,7 +512,7 @@ window.addEventListener('hashchange', () => {
   if (busy || !firebase) return;
   if (!verifiedUser) return route();
   if (admin) {
-    if (!/^#admin(?:\/[a-zA-Z0-9]{20})?$/.test(location.hash)) history.replaceState(null, '', '#admin');
+    if (!/^#admin(?:\/(?:registrations|[a-zA-Z0-9]{20}))?$/.test(location.hash)) history.replaceState(null, '', '#admin');
     return show('admin');
   }
   if (location.hash === '#feedback-form' && mode !== 'complete') {
@@ -523,7 +530,7 @@ window.addEventListener('pageshow', event => {
 });
 
 try {
-  firebase = await import('./firebase.mjs?v=inbox1');
+  firebase = await import('./firebase.mjs?v=registrations1');
   await perform(async () => {
     route();
     const user = await firebase.restore();

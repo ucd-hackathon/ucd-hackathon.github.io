@@ -6,7 +6,7 @@ rules_version = '2';
 // Current answers are required strings from the choices below, except workExperience
 // (integer), aiTraining and agentUses (lists), and programme fields (students only).
 // Historical name, academicDiscipline and levelOfStudy answers are read-only.
-// Only project IAM can provision adminAccess/owner. It grants feedback reads only.
+// Only project IAM can provision adminAccess/owner. It grants read-only dashboard access.
 // feedback/{id} is a private, immutable message with a verified uid and email,
 // server timestamp, optional name (empty allowed) and up to five compressed images.
 service cloud.firestore {
@@ -156,6 +156,7 @@ service cloud.firestore {
         : before.confirmedAt is timestamp && changed.hasOnly(answerFields()) && valid(after));
     }
     match /registrations/{uid} {
+      allow list: if ownsInbox() && request.query.limit <= 100;
       allow get: if isOwner(uid) && verified()
         && (resource == null || resource.data.email == request.auth.token.email);
       allow create: if isOwner(uid) && valid(request.resource.data)

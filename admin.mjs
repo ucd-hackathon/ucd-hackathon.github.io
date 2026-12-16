@@ -1,3 +1,4 @@
+import { showRegistrations } from './registrations.mjs?v=1';
 const byId = id => document.getElementById(id);
 const inbox = byId('admin-inbox');
 const reports = byId('reports');
@@ -69,12 +70,19 @@ export function showInbox(firebase) {
   reports.replaceChildren();
   preview.close();
   full.removeAttribute('src');
-  inbox.hidden = !firebase;
+  const registrations = !!firebase && location.hash === '#admin/registrations';
+  byId('admin-nav').hidden = !firebase;
+  for (const link of byId('admin-nav').querySelectorAll('a')) {
+    if ((link.hash === '#admin/registrations') === registrations) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  showRegistrations(registrations ? firebase : null);
+  inbox.hidden = !firebase || registrations;
   byId('panel').classList.toggle('admin-panel', !!firebase);
   info.textContent = '';
   more.hidden = true;
   more.onclick = refresh.onclick = null;
-  if (!firebase) return;
+  if (inbox.hidden) return;
   const id = /^#admin\/([a-zA-Z0-9]{20})$/.exec(location.hash)?.[1];
   refresh.textContent = id ? 'All feedback' : 'Refresh';
   refresh.onclick = () => {

@@ -53,6 +53,29 @@ export async function readFeedback(cursor, id) {
   return (await getDocs(query(inbox, orderBy('createdAt', 'desc'), ...after, limit(10)))).docs;
 }
 
+// Keep answers in Firestore. Authentication supplies the current verification state.
+export async function readRegistrations(isActive) {
+  const {getFunctions, httpsCallable} = await import('https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js');
+  const service = getFunctions(app, 'europe-west1');
+  const lookup = httpsCallable(service, 'registrationAccounts');
+  const forms = [], accounts = [];
+  let last, cursor = null;
+  do {
+    if (!isActive()) return;
+    const after = last ? [startAfter(last)] : [];
+    const page = await getDocs(query(collection(db, 'registrations'), ...after, limit(100)));
+    for (const item of page.docs) forms.push({...item.data(), uid:item.id});
+    last = page.size === 100 ? page.docs.at(-1) : null;
+  } while (last);
+  do {
+    if (!isActive()) return;
+    const {data} = await lookup({cursor});
+    accounts.push(...data.accounts);
+    cursor = data.cursor;
+  } while (cursor);
+  return {forms, accounts};
+}
+
 export async function sendFeedback(user, { message, name, screenshots }) {
   if (!user?.emailVerified || user !== auth.currentUser) throw new Error('Login required');
   // One write keeps the message and images together, with no public download URLs.

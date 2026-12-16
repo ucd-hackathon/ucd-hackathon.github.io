@@ -53,9 +53,9 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .checklist .options, .checklist .exclusive { display: grid; column-gap: 18px; }
 .checklist .options { margin-top: 8px; }
 .checklist .exclusive { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
-.checklist label, #remember { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.checklist label, .show-password, #remember { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .checklist label { font-weight: 500; }
-.checklist input, #remember input { flex: none; width: 19px; height: 19px; padding: 0; margin: 0; accent-color: var(--navy); }
+.checklist input, .show-password input, #remember input { flex: none; width: 19px; height: 19px; padding: 0; margin: 0; accent-color: var(--navy); }
 label { min-width: 0; font-size: .91rem; font-weight: 700; }
 input, select {
   display: block; width: 100%; margin-top: 5px;

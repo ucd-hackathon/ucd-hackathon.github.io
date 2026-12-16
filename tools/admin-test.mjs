@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { testSite } from './test-site.mjs';
+import { createRequire } from 'node:module';
+const ExcelJS = createRequire(import.meta.url)('exceljs');
 
 const project = 'demo-ucd-hackathon';
 const base = 'http://127.0.0.1:18080/v1/projects/' + project + '/databases/(default)/documents/';
@@ -18,6 +20,34 @@ async function put(path, fields) {
   assert.equal(result.status, 200);
 }
 await put('adminAccess/owner', {email:str(email),uid:str(uid)});
+const fixture = async (email, emailVerified) => {
+  const response = await fetch(api + '/accounts', {method:'POST', headers,
+    body:JSON.stringify({email,password,emailVerified})});
+  assert.equal(response.status, 200);
+  return (await response.json()).localId;
+};
+const submitted = 'student@ucdconnect.ie';
+const verified = await fixture(submitted, true);
+const unverified = await fixture('faculty@ucd.ie',false);
+await fixture('incomplete@ucd.ie',true);
+const createdAt = {timestampValue:new Date().toISOString()};
+await put('registrations/'+verified, {email:str(submitted),createdAt,confirmedAt:{nullValue:null},
+  name:str('=1+2'),workExperience:{integerValue:0}, programme:str('MSc Example'),
+  aiTraining:{arrayValue:{values:[str('Workshop'),str('Online course')]}}});
+await put('registrations/'+unverified, {email:str('faculty@ucd.ie'),createdAt,confirmedAt:{nullValue:null}});
+await Promise.all(Array.from({length:101},(_,i)=>put('registrations/archived-'+i,{
+  email:str('archived'+i+'@ucd.ie'),confirmedAt:createdAt,createdAt})));
+// A verified participant cannot list email verification records.
+const signedIn = await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake',
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:submitted,password,returnSecureToken:true})});
+const {idToken} = await signedIn.json();
+assert(idToken);
+for (const token of [null,idToken]) {
+  const authHeader = token ? {Authorization:'Bearer '+token} : {};
+  const response = await fetch('http://127.0.0.1:15001/'+project+'/europe-west1/registrationAccounts',
+    {method:'POST',headers:{'Content-Type':'application/json',...authHeader},body:'{"data":{}}'});
+  assert.equal(response.status,403);
+}
 const {server,browser,url} = await testSite(true);
 try {
   const page = await browser.newPage();
@@ -44,6 +74,25 @@ try {
   }
   await page.locator('#submit:enabled:visible').waitFor();
   assert(await page.locator('#admin-inbox').isHidden());
+  const reveal = page.getByRole('checkbox', {name:'Show password'});
+  const secret = page.locator('#password');
+  assert(!await reveal.isChecked());
+  assert.equal(await secret.getAttribute('type'),'password');
+  await secret.fill('Example only');
+  await reveal.check();
+  assert.equal(await secret.getAttribute('type'),'text');
+  assert.equal(await secret.inputValue(),'Example only');
+  await reveal.uncheck();
+  assert.equal(await secret.getAttribute('type'),'password');
+  assert.equal(await secret.inputValue(),'Example only');
+  await reveal.check();
+  await page.click('#switch');
+  await page.getByRole('heading',{name:'Register for the hackathon'}).waitFor();
+  assert(!await reveal.isChecked());
+  assert.equal(await secret.getAttribute('type'),'password');
+  assert.equal(await secret.inputValue(),'');
+  await page.click('#switch');
+  await page.getByRole('heading',{name:'Login'}).waitFor();
   await page.fill('[name=email]', 'admin@admin.com');
   await page.fill('#owner-email', email);
   await page.fill('[name=password]',password);
@@ -73,10 +122,50 @@ try {
   await page.click('.profile-menu summary');
   await page.getByRole('link',{name:'Admin',exact:true}).click();
   await page.waitForSelector('#reports article');
+  await page.getByRole('link',{name:'Registrations',exact:true}).click();
+  await page.waitForSelector('#reg-list details');
+  assert.equal(await page.locator('#reg-list details').count(),20);
+  assert.match(await page.innerText('#reg-info'),/104/);
+  await page.click('#reg-next');
+  assert.match(await page.innerText('#reg-info'),/21–40/);
+  await page.selectOption('#reg-filter','Unverified');
+  assert.equal(await page.locator('#reg-list details').count(),1);
+  assert.match(await page.innerText('#reg-list'),/faculty@ucd.ie/);
+  await page.selectOption('#reg-filter','Verified');
+  await page.fill('#reg-search','MSc Example');
+  await page.click('#reg-list summary');
+  assert.match(await page.innerText('#reg-list'),/Workshop/);
+  assert.match(await page.innerText('#reg-list'),/Submitted/);
+  for (const width of [1280,320]) {
+    await page.setViewportSize({width,height:900});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:'tools/shot-registrations-'+width+'.png'});
+  }
+  const [file] = await Promise.all([page.waitForEvent('download'),page.click('#export-registrations')]);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile(await file.path());
+  const sheet = book.getWorksheet('Registrations');
+  assert.equal(sheet.rowCount,105);
+  const headersRow = sheet.getRow(1).values;
+  const cell = (row, key) => row.getCell(headersRow.indexOf(key)).value;
+  const records = sheet.getRows(2,104);
+  const student = records.find(r=>cell(r,'Email')===submitted);
+  assert.equal(cell(student,'Email verification'),'Verified');
+  assert.equal(cell(student,'Name (legacy)'),'=1+2');
+  assert.equal(cell(student,'Work experience (years)'),0);
+  assert.equal(cell(student,'Types of AI training undertaken'),'Workshop\nOnline course');
+  assert.equal(cell(student,'Registration confirmed (UTC)'),null);
+  assert(cell(student,'Form submitted (UTC)') instanceof Date);
+  assert.equal(records.filter(r=>cell(r,'Email verification')==='Unavailable').length,101);
+  assert.equal(records.filter(r=>cell(r,'Registration')==='No saved form').length,1);
+  assert.equal(records.filter(r=>cell(r,'Email verification')==='Unverified').length,1);
+  assert(sheet.autoFilter && sheet.views[0].state==='frozen');
+  await page.setViewportSize({width:1280,height:820});
+  console.log('Registration owner access, verification, search, mobile and complete Excel export passed');
   await page.click('.profile-menu summary');
   await page.click('#profile-logout');
   await page.waitForSelector('#submit:visible');
-  assert.equal(await page.locator('#reports article, #image-preview img[src], .profile-menu').count(),0);
+  assert.equal(await page.locator('#reports article, #image-preview img[src], .profile-menu, #reg-list details').count(),0);
   assert.deepEqual(errors,[]);
   console.log('Admin login, menu, paging, direct report, screenshots, mobile and logout passed');
 } finally { await browser.close(); server.close(); }

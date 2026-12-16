@@ -101,7 +101,28 @@ alias has no privileges. The administrator uses a tab-scoped session and a
 separate Firebase email entered at login. To revoke access, remove the owner
 record in the console, disable the Auth identity and revoke its sessions.
 Never grant access based on a username or copy an email or credential here.
-The inbox role does not grant access to participant registrations.
+
+### Admin registrations
+
+The same owner can open **Admin → Registrations** to search and expand saved
+answers. Refresh retrieves a new snapshot. **Export all to Excel** writes the
+entire snapshot to a local XLSX with UTC dates, including records beyond the
+current filter and page. Protect the downloaded file as participant data.
+The browser loads the local ExcelJS 4.4.0 bundle on demand for export.
+
+The owner may list registrations in pages of up to 100. The callable
+`registrationAccounts` in europe-west1 checks the caller's Firebase ID token,
+reads the owner document under the caller's Firestore permissions, and checks
+the current account before returning UCD account statuses. Its dedicated
+runtime identity has only `firebaseauth.users.get`. Never grant it database
+access, password hash access or write privileges.
+
+The roster joins by UID. Verified and Unverified describe the matching account
+email when the page loaded. Unavailable means the account is missing or the
+address changed. A saved form can predate the first verified login. UCD accounts
+without a form are shown separately in the count and identified in the export.
+
+### Feedback console access
 
 Project operators with IAM access can also read messages in the [Firebase console](https://console.firebase.google.com/project/ucd-hackathon/firestore/databases/-default-/data/~2Ffeedback).
 For a screenshot preview, copy a document ID and run the local viewer from the site
@@ -132,7 +153,8 @@ Only a password account for the two UCD domains can submit a form for its own UI
 Unverified users cannot read forms. A verified owner can read only their own
 record and set its confirmation timestamp once. A missing form can be completed
 at first verified login. Verified owners can edit their own confirmed answers.
-Email, timestamps and retired fields remain unchanged. Clients cannot list or delete registrations.
+Email, timestamps and retired fields remain unchanged. Participants cannot list
+registrations and no client can delete them.
 Participants can delete their login account after re-entering their password.
 This only removes the Firebase Authentication identity. The original form and any
 other submissions remain under the previous UID. Registering again with the same
@@ -144,18 +166,19 @@ Do not place private resources in the public GitHub Pages repository.
 
 ### Testing and deployment
 
-The production site has no build step. For local tests use Node 22+, Java 21+
+The static site has no build step. For local tests use Node 24, Java 21+
 and install test dependencies with
-`npm install --no-save --package-lock=false playwright firebase@12 @firebase/rules-unit-testing`.
+`npm install --prefix . --no-save --package-lock=false playwright firebase@12 @firebase/rules-unit-testing exceljs@4.4.0`.
+Run `npm ci --prefix functions` for the callable function.
 On Windows the tests use Chrome. On other platforms install Playwright Chromium.
 Run `node tools/check.mjs` and `node tools/smoke.mjs`, then
 
 ```sh
-npx -y firebase-tools@latest emulators:exec --project demo-ucd-hackathon --only auth,firestore "node tools/rules-test.mjs && node tools/account-test.mjs"
+npx -y firebase-tools@latest emulators:exec --project demo-ucd-hackathon --only auth,firestore,functions "node tools/admin-test.mjs && node tools/account-test.mjs && node tools/rules-test.mjs"
 ```
 
 The tests use synthetic addresses and a local emulator mailbox. Update the
 allowlists in `firestore.rules` alongside changes to `choices.mjs`. After testing,
-deploy the rules with
-`npx -y firebase-tools@latest deploy --only firestore:rules --project ucd-hackathon`.
+deploy the rules and function with
+`npx -y firebase-tools@latest deploy --only firestore:rules,functions:registrationAccounts --project ucd-hackathon`.
 The GitHub Pages deployment is separate.

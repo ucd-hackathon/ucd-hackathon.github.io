@@ -13,6 +13,8 @@ export async function testSite(emulate = false) {
       let data = await readFile(new URL('../' + file, import.meta.url));
       if (emulate && file === 'firebase.mjs') {
         data = data.toString().replace('ucd-hackathon\'', 'demo-ucd-hackathon\'')
+          .replace('const {getFunctions,', 'const {connectFunctionsEmulator, getFunctions,')
+          .replace('const lookup = httpsCallable', "connectFunctionsEmulator(service, '127.0.0.1', 15001); const lookup = httpsCallable")
           .replace('initializeAuth,', 'connectAuthEmulator, initializeAuth,')
           .replace('getFirestore,', 'connectFirestoreEmulator, getFirestore,')
           .replace('const link =', `
