@@ -12,6 +12,11 @@ menu.innerHTML = `
     <button type="button" id="profile-logout">Log out</button>
   </div>`;
 const summary = menu.querySelector('summary');
+const adminLink = document.createElement('a');
+adminLink.href = (onAccountPage ? '' : 'account.html') + '#admin';
+adminLink.textContent = 'Admin';
+const edit = menu.querySelector('a');
+const feedback = menu.querySelector('#feedback');
 const logout = menu.querySelector('button');
 function close() { menu.open = false; }
 document.addEventListener('click', event => {
@@ -28,11 +33,18 @@ menu.addEventListener('keydown', event => {
   }
 });
 
-export function showProfile(user, logOut, registered = true) {
+export function showProfile(user, logOut, registered = true, admin = false) {
   close();
-  menu.querySelector('#feedback').hidden = !registered;
+  adminLink.remove();
+  edit.remove();
+  feedback.remove();
+  if (admin) logout.before(adminLink);
+  else {
+    logout.before(edit);
+    if (registered) logout.before(feedback);
+  }
   guestActions.hidden = !!user;
-  menu.querySelector('strong').textContent = user?.email || '';
+  menu.querySelector('strong').textContent = admin ? 'admin@admin.com' : user?.email || '';
   logout.onclick = logOut;
   if (user) guestActions.after(menu);
   else menu.remove();
@@ -40,16 +52,20 @@ export function showProfile(user, logOut, registered = true) {
 
 if (!onAccountPage) {
   // Use Firebase's session on the public page without reading any registrations.
-  const firebase = await import('./firebase.mjs?v=feedback');
-  firebase.onUserChange(user => {
-    const active = user?.emailVerified && /^[^\s@]+@ucd(?:connect)?\.ie$/i.test(user.email);
+  const firebase = await import('./firebase.mjs?v=inbox1');
+  let generation = 0;
+  firebase.onUserChange(async user => {
+    const current = ++generation;
+    const admin = await firebase.isAdmin(user).catch(() => false);
+    if (generation !== current) return;
+    const active = admin || (user?.emailVerified && /^[^\s@]+@ucd(?:connect)?\.ie$/i.test(user.email));
     showProfile(active ? user : null, async () => {
       try {
         await firebase.logout();
       } catch {
         window.alert('Couldn’t log out. Check your connection and try again.');
       }
-    });
+    }, true, admin);
     document.body.classList.toggle('logged-in', !!active);
   });
   window.addEventListener('pageshow', event => {

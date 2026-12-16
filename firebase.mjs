@@ -6,7 +6,8 @@ import {
   reauthenticateWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
-  getFirestore, doc, collection, Bytes, setDoc, updateDoc, deleteField, runTransaction, serverTimestamp
+  getFirestore, doc, collection, Bytes, setDoc, updateDoc, deleteField, runTransaction, serverTimestamp,
+  getDoc, getDocs, query, orderBy, startAfter, limit
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
 
 // Public web client configuration. Access to registrations is governed by firestore.rules.
@@ -24,6 +25,33 @@ const registration = user => doc(db, 'registrations', user.uid);
 export const logout = () => signOut(auth);
 export const onUserChange = callback => onAuthStateChanged(auth, callback);
 export const reset = email => sendPasswordResetEmail(auth, email, link);
+
+// The private owner record is provisioned through IAM. The username is only a UI alias.
+export async function isAdmin(user) {
+  if (!user?.emailVerified || user !== auth.currentUser || !user.email.endsWith('@gmail.com')) return false;
+  try {
+    const owner = await getDoc(doc(db, 'adminAccess', 'owner'));
+    return user === auth.currentUser && owner.data()?.uid === user.uid && owner.data()?.email === user.email;
+  } catch (error) {
+    if (error.code === 'permission-denied') return false;
+    throw error;
+  }
+}
+
+export async function startAdminSession() {
+  // Keep the inbox in this tab, including when navigating back to the home page.
+  await setPersistence(auth, browserSessionPersistence);
+}
+
+export async function readFeedback(cursor, id) {
+  const inbox = collection(db, 'feedback');
+  if (id) {
+    const item = await getDoc(doc(inbox, id));
+    return item.exists() ? [item] : [];
+  }
+  const after = cursor ? [startAfter(cursor)] : [];
+  return (await getDocs(query(inbox, orderBy('createdAt', 'desc'), ...after, limit(10)))).docs;
+}
 
 export async function sendFeedback(user, { message, name, screenshots }) {
   if (!user?.emailVerified || user !== auth.currentUser) throw new Error('Login required');

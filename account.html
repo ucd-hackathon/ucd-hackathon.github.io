@@ -15,6 +15,7 @@
   <script src="config.js"></script>
   <link rel="stylesheet" href="account.css?v=profile">
   <link rel="stylesheet" href="feedback.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=1">
 </head>
 <body id="top">
   <header class="site-header">
@@ -57,10 +58,14 @@
       <fieldset id="fields">
         <legend class="skip">Account details</legend>
         <div class="credentials">
-          <label>Full UCD email address
+          <label><span id="address-label">Full UCD email address</span>
             <input name="email" type="email" autocomplete="username" maxlength="254" required
               aria-describedby="email-hint" autocapitalize="none" spellcheck="false">
             <small id="email-hint">Add your full working UCD email address</small>
+          </label>
+          <label id="owner-field" hidden>Firebase account email
+            <input id="owner-email" type="email" autocomplete="off" disabled required maxlength="254" autocapitalize="none" spellcheck="false">
+            <small>Enter your private recovery email. Admin access lasts for this tab.</small>
           </label>
           <div id="password-label">
             <div class="password-row">
@@ -178,7 +183,7 @@
           <label>Your name <span>(optional)</span><input id="feedback-name" maxlength="100" autocomplete="name"></label>
           <label>Reply email <span>(your account)</span><input id="reply-email" type="email" readonly></label>
         </div>
-        <small class="privacy">Only authorised organisers can read your feedback and screenshots in Firebase. Remove sensitive information before sending.</small>
+        <small class="privacy">Your message and screenshots are stored privately in Firebase. Organisers use AI to review reports and track fixes in a private GitHub queue. Remove sensitive information before sending.</small>
         <div class="feedback-actions">
           <button type="submit" class="btn btn-primary" id="send-feedback">Send feedback</button>
           <a href="#login" id="cancel-feedback">Cancel</a>
@@ -186,6 +191,20 @@
       </fieldset>
     </form>
     <a class="btn btn-primary" id="feedback-done" href="#login" hidden>Back to my account</a>
+    <section id="admin-inbox" aria-label="Feedback inbox" hidden>
+      <div class="inbox-bar">
+        <h2>Feedback</h2>
+        <button type="button" class="btn btn-dark btn-sm" id="refresh-inbox">Refresh</button>
+        <a href="https://github.com/konstantinosStouras/ucd-hackathon-feedback/issues" target="_blank" rel="noopener noreferrer">Private GitHub queue ↗</a>
+      </div>
+      <p role="status" id="inbox-info"></p>
+      <div id="reports"></div>
+      <button type="button" class="btn btn-dark" id="more-reports" hidden>Load older feedback</button>
+      <dialog id="image-preview" aria-label="Screenshot preview">
+        <form method="dialog"><button class="btn btn-dark btn-sm">Close preview</button></form>
+        <img alt="Enlarged screenshot">
+      </dialog>
+    </section>
     <div class="buttons" id="next" hidden>
       <a class="btn btn-primary" href="#login">Login</a>
       <a href="#resend">Resend verification email</a>
@@ -222,6 +241,6 @@
     </form>
   </dialog>
   <script src="script.js?v=profile"></script>
-  <script type="module" src="account.mjs?v=editable-suggestions"></script>
+  <script type="module" src="account.mjs?v=inbox1"></script>
 </body>
 </html>

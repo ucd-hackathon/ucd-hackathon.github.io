@@ -6,8 +6,8 @@ rules_version = '2';
 // Current answers are required strings from the choices below, except workExperience
 // (integer), aiTraining and agentUses (lists), and programme fields (students only).
 // Historical name, academicDiscipline and levelOfStudy answers are read-only.
-// Organisers use the Firebase console with IAM, never a client-side administrator role.
-// feedback/{id} is a private, create-only message with a verified uid and email,
+// Only project IAM can provision adminAccess/owner. It grants feedback reads only.
+// feedback/{id} is a private, immutable message with a verified uid and email,
 // server timestamp, optional name (empty allowed) and up to five compressed images.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -187,8 +187,18 @@ service cloud.firestore {
         && validImage(data.screenshots, 2) && validImage(data.screenshots, 3)
         && validImage(data.screenshots, 4);
     }
+    function ownsInbox() {
+      return request.auth != null && verified()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.uid == get(/databases/$(database)/documents/adminAccess/owner).data.uid
+        && request.auth.token.email == get(/databases/$(database)/documents/adminAccess/owner).data.email;
+    }
+    match /adminAccess/owner {
+      allow get: if ownsInbox();
+    }
     match /feedback/{id} {
-      // No client reads, lists, changes or deletions, even for the sender.
+      allow get: if ownsInbox();
+      allow list: if ownsInbox() && request.query.limit <= 10;
       allow create: if isOwner(request.resource.data.uid) && verified()
         && id.matches('^[a-zA-Z0-9]{20}$') && validFeedback(request.resource.data)
         && confirmedParticipant(request.auth.uid);

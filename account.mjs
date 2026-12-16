@@ -1,5 +1,6 @@
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=experience';
-import { showProfile } from './profile-menu.mjs?v=feedback';
+import { showProfile } from './profile-menu.mjs?v=inbox1';
+import { showInbox } from './admin.mjs?v=1';
 import { showFeedback, onFeedback, collectFeedback } from './feedback.mjs?v=1';
 
 const byId = id => document.getElementById(id);
@@ -10,6 +11,25 @@ const domainHelp = 'Enter your full UCD email address ending in @ucdconnect.ie o
 const message = byId('message');
 let firebase, mode, busy = false, verifiedUser;
 let rememberLogin;
+let admin = false;
+const ownerEmail = byId('owner-email');
+const alias = 'admin@admin.com';
+const ownerLogin = () => ['login','reset','resend'].includes(mode) && email.value.trim().toLowerCase() === alias;
+
+function syncLogin() {
+  const owner = ownerLogin();
+  byId('owner-field').hidden = ownerEmail.disabled = !owner;
+  byId('remember').hidden = stayLoggedIn.disabled = owner || mode !== 'login';
+  byId('address-label').textContent = owner ? 'Username' : 'Full UCD email address';
+  byId('email-hint').hidden = owner;
+  if (!owner) ownerEmail.value = '';
+  if (['login','resend','reset'].includes(mode)) {
+    byId('description').textContent = !owner ? screens[mode][1] :
+      mode === 'login' ? 'Use your Firebase account email and password to open Admin.' :
+      mode === 'reset' ? 'Request a password reset for your Firebase account.' : 'Request a new verification link for your Firebase account.';
+  }
+}
+email.addEventListener('input', syncLogin);
 
 function setOptions(select, values) {
   select.replaceChildren(new Option('Choose…', '', true, true));
@@ -153,6 +173,7 @@ const notes = longAnswers.map(name => {
 window.addEventListener('resize', () => notes.forEach(refresh => refresh()));
 
 const screens = {
+  admin: ['Admin', 'Private feedback from verified hackathon participants.'],
   register: ['Register for the hackathon', 'All fields are required and would help us offer a better hackathon experience next year. We’ll send you a link to verify your UCD email.', 'Register'],
   login: ['Login', 'Use your UCD email and hackathon password.', 'Login'],
   reset: ['Reset password', 'Enter your UCD email to request a password reset link.', 'Send reset link'],
@@ -186,7 +207,8 @@ function show(next) {
   toggle.hidden = !submit || !!verifiedUser;
   toggle.href = mode === 'login' ? '#register' : '#login';
   toggle.textContent = mode === 'login' ? 'Register' : 'Login';
-  showProfile(verifiedUser, logOut, mode !== 'complete');
+  showProfile(verifiedUser, logOut, mode !== 'complete', admin);
+  showInbox(admin && mode === 'admin' ? firebase : null);
   showFeedback(mode === 'feedback' ? verifiedUser : null);
   byId('panel').classList.toggle('feedback-panel', mode === 'feedback');
   byId('feedback-done').hidden = mode !== 'sent';
@@ -212,6 +234,7 @@ function show(next) {
   byId('account-controls').hidden = !verifiedUser || !['ready','complete'].includes(mode);
   email.readOnly = !!verifiedUser;
   if (verifiedUser) email.value = verifiedUser.email;
+  syncLogin();
   email.setCustomValidity('');
   byId('heading').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -274,6 +297,21 @@ function populate(data) {
 }
 
 async function access(user) {
+  if (await firebase.isAdmin(user)) {
+    await firebase.startAdminSession();
+    rememberLogin = undefined;
+    admin = true;
+    verifiedUser = user;
+    form.reset();
+    if (!/^#admin(?:\/[a-zA-Z0-9]{20})?$/.test(location.hash)) history.replaceState(null, '', '#admin');
+    show('admin');
+    return;
+  }
+  if (user.emailVerified && !domain.test(user.email)) {
+    await firebase.logout();
+    notify('This account does not have admin access.', true);
+    return;
+  }
   if (!user.emailVerified || !domain.test(user.email)) {
     await firebase.logout();
     pending();
@@ -309,7 +347,11 @@ function answers() {
 }
 
 async function submit() {
-  const address = email.value.trim().toLowerCase();
+  const address = (ownerLogin() ? ownerEmail : email).value.trim().toLowerCase();
+  if (ownerLogin() && !address.endsWith('@gmail.com')) {
+    notify('Use your registered Firebase recovery address.', true);
+    return;
+  }
   if (mode === 'edit') {
     await firebase.updateRegistration(verifiedUser, answers());
     form.reset();
@@ -319,10 +361,11 @@ async function submit() {
     return;
   }
   if (mode === 'reset') {
+    const owner = ownerLogin();
     await firebase.reset(address);
     history.replaceState(null, '', '#login');
     show('login');
-    notify('If an account exists, check your UCD inbox for a password reset link.');
+    notify(owner ? 'Check your Firebase account inbox for a password reset link.' : 'If an account exists, check your UCD inbox for a password reset link.');
     return;
   }
   if (mode === 'complete') {
@@ -335,6 +378,11 @@ async function submit() {
   const user = await firebase.authenticate(address, password.value, mode === 'register');
   password.value = '';
   if (user.emailVerified) return access(user);
+  if (ownerLogin()) {
+    try { await firebase.sendLink(user); } finally { await firebase.logout(); }
+    notify('Check your Firebase account inbox for the verification link, then log in again.');
+    return;
+  }
   if (mode === 'login') {
     await firebase.logout();
     pending();
@@ -360,7 +408,7 @@ async function submit() {
 }
 
 function validateEmail() {
-  email.setCustomValidity(email.value && !domain.test(email.value.trim()) ? domainHelp : '');
+  email.setCustomValidity(email.value && !ownerLogin() && !domain.test(email.value.trim()) ? domainHelp : '');
 }
 email.addEventListener('invalid', validateEmail);
 form.addEventListener('input', event => {
@@ -373,6 +421,7 @@ form.addEventListener('submit', event => {
 });
 
 function signedOut() {
+  admin = false;
   verifiedUser = null;
   form.reset();
   history.replaceState(null, '', '#login');
@@ -452,6 +501,10 @@ byId('back-to-top').addEventListener('click', event => {
 window.addEventListener('hashchange', () => {
   if (busy || !firebase) return;
   if (!verifiedUser) return route();
+  if (admin) {
+    if (!/^#admin(?:\/[a-zA-Z0-9]{20})?$/.test(location.hash)) history.replaceState(null, '', '#admin');
+    return show('admin');
+  }
   if (location.hash === '#feedback-form' && mode !== 'complete') {
     form.reset();
     show('feedback');
@@ -467,7 +520,7 @@ window.addEventListener('pageshow', event => {
 });
 
 try {
-  firebase = await import('./firebase.mjs?v=feedback');
+  firebase = await import('./firebase.mjs?v=inbox1');
   await perform(async () => {
     route();
     const user = await firebase.restore();

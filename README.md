@@ -84,10 +84,26 @@ Verified participants with confirmed registrations can submit feedback at
 One document in the **feedback** collection holds the message, optional name,
 verified account email, UID, server time and up to five screenshots. The browser
 resizes PNG and JPEG files (10 MB each at most) into JPEG bytes with a shared
-900,000-byte budget. There are no public file URLs. The website can create
-records only. It cannot retrieve, list, edit or delete them.
+900,000-byte budget. There are no public file URLs. Participants cannot read
+submitted records. No client can edit or delete them.
 
-Authorised organisers can read messages in the [Firebase console](https://console.firebase.google.com/project/ucd-hackathon/firestore/databases/-default-/data/~2Ffeedback).
+### Admin inbox
+
+The owner can open **My Profile → Admin** on either page. The inbox displays
+ten reports at a time, newest first. Each report has screenshot previews, a
+reply link and a lookup in the private GitHub issue queue. Participant contact
+details and images stay in Firebase. The queue is maintained separately from
+the public website. A queue entry never authorises a production change or email.
+
+Only a verified password session matching both fields of the IAM-managed
+`adminAccess/owner` document (`uid` and `email`) can read the inbox. The username
+alias has no privileges. The administrator uses a tab-scoped session and a
+separate Firebase email entered at login. To revoke access, remove the owner
+record in the console, disable the Auth identity and revoke its sessions.
+Never grant access based on a username or copy an email or credential here.
+The inbox role does not grant access to participant registrations.
+
+Project operators with IAM access can also read messages in the [Firebase console](https://console.firebase.google.com/project/ucd-hackathon/firestore/databases/-default-/data/~2Ffeedback).
 For a screenshot preview, copy a document ID and run the local viewer from the site
 folder. It uses the organiser’s Firebase CLI login and requires Firestore read
 access through Google Cloud IAM. The viewer uses Firebase CLI 15.40.0 internals.

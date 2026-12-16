@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from '../choices.mjs';
 const require = createRequire(import.meta.url);
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, setLogLevel, Bytes } = require('firebase/firestore');
+const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, setLogLevel, Bytes, query, limit } = require('firebase/firestore');
 setLogLevel('silent');
 const env = await initializeTestEnvironment({ projectId: 'demo-ucd-hackathon', firestore: { host: '127.0.0.1', port: 18080 } });
 const uid = 'test-' + Date.now();
@@ -128,6 +128,32 @@ try {
   const bytes = size => Bytes.fromUint8Array(new Uint8Array(size));
   const five = Array(5).fill(bytes(10));
   await allow(setDoc(receipt, feedback));
+  const inboxOwner = {uid:'owner-fixture', email:'fixture@gmail.com'};
+  const acl = db => doc(db, 'adminAccess', 'owner');
+  const admin = as(inboxOwner.uid, true, inboxOwner.email);
+  const list = (db, size=10) => getDocs(query(collection(db, 'feedback'), limit(size)));
+  await env.withSecurityRulesDisabled(ctx => setDoc(acl(ctx.firestore()), inboxOwner));
+  await allow(getDoc(acl(admin)));
+  await allow(getDoc(doc(admin, 'feedback', receipt.id)));
+  await allow(list(admin));
+  await deny(list(admin, 11));
+  await deny(getDocs(collection(admin, 'feedback')));
+  await deny(getDoc(ref(admin)));
+  await deny(updateDoc(doc(admin, 'feedback', receipt.id), {message:'edit'}));
+  await deny(deleteDoc(doc(admin, 'feedback', receipt.id)));
+  for (const db of [owner, admin, guest, as('replacement',true,inboxOwner.email),
+      as(inboxOwner.uid,false,inboxOwner.email), as(inboxOwner.uid,true,'new@gmail.com'),
+      as(inboxOwner.uid,true,inboxOwner.email,'google.com'), as('alias',true,'admin@admin.com')]) {
+    await deny(setDoc(acl(db), inboxOwner));
+    await deny(deleteDoc(acl(db)));
+    await deny(getDocs(collection(db, 'adminAccess')));
+    if (db === admin) continue;
+    await deny(getDoc(acl(db)));
+    await deny(list(db));
+    await deny(getDoc(doc(db, 'feedback', receipt.id)));
+  }
+  await env.withSecurityRulesDisabled(ctx => deleteDoc(acl(ctx.firestore())));
+  await deny(list(admin));
   await allow(setDoc(feedbackRef(owner), {...feedback, name:'Participant', screenshots:five, message:'a'.repeat(6000)}));
   await allow(setDoc(feedbackRef(owner), {...feedback, screenshots:[bytes(900000)]}));
   for (const db of restricted) await deny(setDoc(feedbackRef(db), feedback));
