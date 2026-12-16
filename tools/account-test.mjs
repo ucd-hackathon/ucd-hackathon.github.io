@@ -128,6 +128,28 @@ try {
   const fluency = page.locator('[name=aiFluency]');
   const frequency = page.locator('[name=generativeAiUse]');
   const occupation = page.locator('[name=occupation]');
+  await frequency.selectOption('Never');
+  assert.equal(await fluency.inputValue(), choices.aiFluency[0]);
+  assert(await page.locator('#exclusive input').first().isChecked());
+  assert.equal(await autonomy.inputValue(), 'I have never used an AI agent');
+  for (const field of [rag, builds]) assert.equal(await field.inputValue(), 'Never');
+  for (const field of [fluency, autonomy, builds, rag]) assert(await field.isEnabled());
+  await frequency.selectOption('Monthly');
+  for (const field of [fluency, autonomy, builds, rag]) {
+    assert(await field.evaluate(el => el.validity.valueMissing));
+  }
+  assert.equal(await page.locator('#uses :checked').count(), 0);
+  await frequency.selectOption('Never');
+  await fluency.selectOption(choices.aiFluency[2]);
+  assert.equal(await frequency.inputValue(), 'Never');
+  assert.equal(await page.locator('#uses :checked').count(), 0);
+  await frequency.selectOption('Weekly');
+  await frequency.selectOption('Never');
+  assert.equal(await fluency.inputValue(), choices.aiFluency[2]);
+  assert.equal(await rag.inputValue(), '');
+  await page.reload();
+  await title('Register for the hackathon');
+  await affiliation.selectOption('Student');
   assert.equal(await occupation.inputValue(), 'Student');
   await occupation.selectOption('Employed part-time');
   const neverUsed = 'I have never used an AI agent';

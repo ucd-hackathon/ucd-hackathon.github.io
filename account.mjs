@@ -114,6 +114,9 @@ function suggest(select, value) {
 
 function syncExperience(source) {
   suggest(occupation, ucdAffiliation.value === 'Student' ? 'Student' : '');
+  // Only an explicit “Never” can suggest fluency, so the two defaults cannot sustain each other.
+  const neverGenerative = generativeAiUse.value === 'Never' && !automatic.has(generativeAiUse);
+  suggest(aiFluency, neverGenerative ? choices.aiFluency[0] : '');
   const noTools = aiFluency.value === choices.aiFluency[0];
   suggest(generativeAiUse, noTools ? 'Never' : '');
   suggest(ragBuildingExperience, noTools ? 'Never' : '');
@@ -123,7 +126,7 @@ function syncExperience(source) {
   const group = byId('uses');
   const manualNever = agentAutonomy.value === neverUsedAgent && !automatic.has(agentAutonomy);
   if (noTools || manualNever) {
-    if (!uses.selected().length && (source === aiFluency || source === agentAutonomy)) {
+    if (!uses.selected().length && [aiFluency, generativeAiUse, agentAutonomy].includes(source)) {
       uses.restore([noAgentUse]);
       automatic.add(group);
     }
