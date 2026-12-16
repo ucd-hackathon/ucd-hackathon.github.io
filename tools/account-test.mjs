@@ -18,8 +18,21 @@ const apply = async code => {
 };
 const records = async (email, collection = 'registrations') => {
   const endpoint = 'http://127.0.0.1:18080/v1/projects/' + project + '/databases/(default)/documents/' + collection + '?pageSize=500';
-  const { documents = [] } = await (await fetch(endpoint, { headers: { Authorization: 'Bearer owner' } })).json();
-  return documents.filter(x => x.fields.email.stringValue === email).map(x => x.fields);
+  // The emulator can return fewer than pageSize records and a continuation token.
+  const matches = [];
+  let token;
+  do {
+    const url = new URL(endpoint);
+    if (token) url.searchParams.set('pageToken', token);
+    const response = await fetch(url, { headers: { Authorization: 'Bearer owner' } });
+    assert.equal(response.status, 200);
+    const { documents = [], nextPageToken } = await response.json();
+    for (const { fields } of documents) {
+      if (fields.email.stringValue === email) matches.push(fields);
+    }
+    token = nextPageToken;
+  } while (token);
+  return matches;
 };
 const { server, browser, url } = await testSite(true);
 const context = await browser.newContext();
@@ -176,11 +189,37 @@ try {
     assert(await field.evaluate(el => el.validity.valueMissing));
   }
   assert(!await noUse.isChecked());
+  await autonomy.selectOption('I am unsure');
+  assert(await unsure.isChecked() && await unsure.isEnabled());
+  for (const field of [builds, rag, frequency]) assert.equal(await field.inputValue(), '');
   await autonomy.selectOption(neverUsed);
-  assert(await noUse.isChecked());
+  assert(await noUse.isChecked() && !await unsure.isChecked());
+  assert.equal(await builds.inputValue(), 'Never');
+  await autonomy.selectOption('I am unsure');
+  assert(await unsure.isChecked() && !await noUse.isChecked());
+  assert.equal(await builds.inputValue(), '');
+  await autonomy.selectOption('Recommending decisions');
+  assert.equal(await page.locator('#uses :checked').count(), 0);
+  await autonomy.selectOption('I am unsure');
+  await uses.first().check();
+  await uses.nth(1).check();
+  assert(!await unsure.isChecked());
+  assert.equal(await autonomy.inputValue(), 'I am unsure');
+  await autonomy.selectOption(neverUsed);
+  await autonomy.selectOption('I am unsure');
+  assert.equal(await page.locator('#activities :checked').count(), 2);
+  await uses.first().uncheck();
+  await uses.nth(1).uncheck();
+  assert.equal(await page.locator('#uses :checked').count(), 0);
   await autonomy.selectOption('Recommending decisions');
   assert(!await noUse.isChecked());
   await fluency.selectOption(choices.aiFluency[0]);
+  await autonomy.selectOption('I am unsure');
+  assert(await unsure.isChecked() && !await noUse.isChecked());
+  assert.equal(await builds.inputValue(), '');
+  assert.equal(await rag.inputValue(), 'Never');
+  await autonomy.selectOption('Recommending decisions');
+  assert(await noUse.isChecked());
   await frequency.selectOption('Weekly');
   await builds.selectOption('Once');
   await rag.selectOption('2–5 times');

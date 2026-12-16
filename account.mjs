@@ -102,6 +102,7 @@ const training = checklist('training', 'aiTraining', aiTraining, ['None']);
 const { occupation, aiFluency, generativeAiUse, agentAutonomy, agentBuildingExperience, ragBuildingExperience } = form.elements;
 const [noAgentUse, unsureAgentUse] = exclusiveUses;
 const [neverUsedAgent] = choices.agentAutonomy;
+const unsureAuthority = 'I am unsure';
 const automatic = new Set();
 
 // Only fill blanks or replace a suggestion the participant hasn't edited.
@@ -121,23 +122,25 @@ function syncExperience(source) {
   suggest(generativeAiUse, noTools ? 'Never' : '');
   suggest(ragBuildingExperience, noTools ? 'Never' : '');
 
-  // A manually selected authority can suggest non-use too. Don't let an
-  // automatically supplied authority keep its own source checked.
+  // Only an explicit authority answer can suggest usage in return.
+  // Uncertainty about authority takes precedence over a general AI fluency default.
   const group = byId('uses');
-  const manualNever = agentAutonomy.value === neverUsedAgent && !automatic.has(agentAutonomy);
-  if (noTools || manualNever) {
-    if (!uses.selected().length && [aiFluency, generativeAiUse, agentAutonomy].includes(source)) {
-      uses.restore([noAgentUse]);
-      automatic.add(group);
-    }
-  } else if (automatic.delete(group)) {
+  const authority = automatic.has(agentAutonomy) ? '' : agentAutonomy.value;
+  const suggestedUse = authority === unsureAuthority ? unsureAgentUse
+    : authority === neverUsedAgent || noTools ? noAgentUse : '';
+  const canFill = automatic.has(group) ||
+    (!uses.selected().length && [aiFluency, generativeAiUse, agentAutonomy].includes(source));
+  if (suggestedUse && canFill) {
+    uses.restore([suggestedUse]);
+    automatic.add(group);
+  } else if (!suggestedUse && automatic.delete(group)) {
     uses.restore([]);
   }
   uses.validate();
 
   const [use] = uses.selected();
   const none = use === noAgentUse;
-  suggest(agentAutonomy, none ? neverUsedAgent : use === unsureAgentUse ? 'I am unsure' : '');
+  suggest(agentAutonomy, none ? neverUsedAgent : use === unsureAgentUse ? unsureAuthority : '');
   suggest(agentBuildingExperience, none ? 'Never' : '');
   notes.forEach(refresh => refresh());
 }
