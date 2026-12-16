@@ -70,7 +70,7 @@ function node(tag, value, className) {
   return el;
 }
 
-function details(row, labels, reminders) {
+function details(row, labels, reminders, data) {
   const item = node('details');
   const summary = node('summary');
   const title = node('span',row.email,'reg-email');
@@ -85,6 +85,13 @@ function details(row, labels, reminders) {
   pair('Form submitted',date(row.created));
   pair('Registration confirmed',date(row.confirmed));
   pair('Firebase user ID',row.uid);
+  if (row.created) {
+    const stats = data.activity?.get(row.uid);
+    const seconds = stats?.seconds ?? 0;
+    pair('Visits', stats ? String(stats.visits) : 'No recorded visits');
+    pair('Time on site', stats ? Math.floor(seconds/3600)+'h '+Math.floor(seconds/60)%60+'m '+seconds%60+'s' : '—');
+    pair('Last visit started', date(timestamp(stats?.entered)));
+  }
   if (row.registration !== 'No saved form') labels.forEach((label,i)=>pair(label,row.answers[i]));
   item.append(summary);
   reminders.addButton(item,row);
@@ -119,7 +126,7 @@ export function showRegistrations(firebase) {
       const term = search.value.trim().toLowerCase();
       const matches = rows.filter(r => (!filter.value || filter.value === r.verification) &&
         (!term || [r.email,r.uid,r.state,r.registration,...r.answers].join(' ').toLowerCase().includes(term)));
-      list.replaceChildren(...matches.slice(offset,offset+size).map(row=>details(row,labels,reminders)));
+      list.replaceChildren(...matches.slice(offset,offset+size).map(row=>details(row,labels,reminders,data)));
       previous.hidden = next.hidden = matches.length <= size;
       previous.disabled = !offset;
       next.disabled = offset+size >= matches.length;

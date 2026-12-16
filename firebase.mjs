@@ -6,7 +6,7 @@ import {
   reauthenticateWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
-  getFirestore, doc, collection, Bytes, setDoc, updateDoc, deleteField, runTransaction, serverTimestamp,
+  getFirestore, doc, collection, Bytes, increment, setDoc, updateDoc, deleteField, runTransaction, serverTimestamp,
   getDoc, getDocs, query, orderBy, startAfter, limit
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
 
@@ -22,7 +22,11 @@ const db = getFirestore(app);
 const link = { url: 'https://ucd-hackathon.github.io/account.html#login' };
 const registration = user => doc(db, 'registrations', user.uid);
 
-export const logout = () => signOut(auth);
+let flush = () => {};
+export async function logout() {
+  await Promise.race([flush(), new Promise(resolve => setTimeout(resolve, 1200))]);
+  return signOut(auth);
+}
 export const onUserChange = callback => onAuthStateChanged(auth, callback);
 export const reset = email => sendPasswordResetEmail(auth, email, link);
 
@@ -79,7 +83,16 @@ export async function readRegistrations(isActive) {
     return result.data;
   };
   const settings = (await getDoc(doc(db,'adminAccess','owner'))).data();
-  return {forms, accounts, send, sender:{clientId:settings.senderClientId, email:settings.senderEmail}};
+  const activity = new Map();
+  last = null;
+  do {
+    if (!isActive()) return;
+    const after = last ? [startAfter(last)] : [];
+    const page = await getDocs(query(collection(db,'activity'), ...after, limit(100)));
+    for (const item of page.docs) activity.set(item.id, item.data());
+    last = page.size === 100 ? page.docs.at(-1) : null;
+  } while (last);
+  return {activity, forms, accounts, send, sender:{clientId:settings.senderClientId, email:settings.senderEmail}};
 }
 
 export async function sendFeedback(user, { message, name, screenshots }) {
@@ -119,11 +132,64 @@ export async function sendLink(user) {
   await sendEmailVerification(user, link);
 }
 
+const cutoff = Date.parse('2027-03-02T00:00:00Z');
+async function record(user, seconds, first = false) {
+  if (Date.now() >= cutoff || user !== auth.currentUser) return;
+  const ref = doc(db, 'activity', user.uid);
+  const entry = () => setDoc(ref, {visits:increment(1), seconds:increment(0),
+    entered:serverTimestamp(), seen:serverTimestamp()}, {merge:true});
+  if (first) return entry();
+  try {
+    await updateDoc(ref, {seconds:increment(seconds), seen:serverTimestamp()});
+  } catch (e) {
+    if (!['not-found','permission-denied'].includes(e.code) || user !== auth.currentUser) throw e;
+    // A new document or an expired visit needs an atomic entry increment.
+    await entry();
+  }
+}
+
+let stop = () => {};
+onUserChange(user => {
+  stop();
+  if (!user?.emailVerified || !/@ucd(connect)?[.]ie$/i.test(user.email) || Date.now() >= cutoff) return;
+  let start = null, timer;
+  function tick() {
+    const now = performance.now();
+    const seconds = start === null ? 0 : Math.floor((now-start)/1000);
+    start = now;
+    if (Date.now() >= cutoff) return stop();
+    return record(user, seconds > 35 ? 0 : seconds).catch(() => {});
+  }
+  function focus() {
+    if (document.hidden || !document.hasFocus()) return pause();
+    if (start !== null) return;
+    tick();
+    timer = setInterval(tick, 30000);
+  }
+  function pause() {
+    clearInterval(timer);
+    if (start !== null && performance.now()-start >= 1000 && Date.now() < cutoff) tick();
+    start = null;
+  }
+  const events = [[document,'visibilitychange',focus],[window,'focus',focus],
+    [window,'blur',pause],[window,'pagehide',pause],[window,'pageshow',focus]];
+  flush = () => start !== null && performance.now()-start >= 1000 ? tick() : undefined;
+  stop = () => {
+    flush = () => {};
+    clearInterval(timer);
+    start = null;
+    for (const [target,type,fn] of events) target.removeEventListener(type,fn);
+  };
+  for (const [target,type,fn] of events) target.addEventListener(type,fn);
+  focus();
+});
+
 export async function save(user, answers) {
   await setDoc(registration(user), {
     ...answers, email: user.email, createdAt: serverTimestamp(),
     confirmedAt: user.emailVerified ? serverTimestamp() : null
   });
+  await record(user, 0, true).catch(() => {});
 }
 
 export async function updateRegistration(user, answers) {

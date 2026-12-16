@@ -194,6 +194,31 @@ service cloud.firestore {
         && request.auth.uid == get(/databases/$(database)/documents/adminAccess/owner).data.uid
         && request.auth.token.email == get(/databases/$(database)/documents/adminAccess/owner).data.email;
     }
+    // A single write-only counter per registered account. Session boundaries
+    // are decided by server time, including across simultaneous tabs.
+    match /activity/{uid} {
+      function allowed() {
+        return request.time < timestamp.date(2027, 3, 2)
+          && isOwner(uid)
+          && get(/databases/$(database)/documents/registrations/$(uid)).data.email == request.auth.token.email
+          && request.resource.data.keys().hasOnly(['visits','seconds','entered','seen'])
+          && request.resource.data.seen == request.time;
+      }
+      function next(old, data) {
+        let fresh = request.time >= old.seen + duration.value(30, 'm');
+        let delta = data.seconds - old.seconds;
+        return data.seconds is int && delta >= 0 && delta <= 35
+          && (fresh
+            ? data.visits == old.visits + 1 && data.entered == request.time && delta == 0
+            : data.visits == old.visits && data.entered == old.entered
+              && old.seen + duration.value(delta, 's') <= request.time + duration.value(3, 's'));
+      }
+      allow get: if ownsInbox();
+      allow list: if ownsInbox() && request.query.limit <= 100;
+      allow create: if allowed() && request.resource.data.visits == 1
+        && request.resource.data.seconds == 0 && request.resource.data.entered == request.time;
+      allow update: if allowed() && verified() && next(resource.data, request.resource.data);
+    }
     match /adminAccess/owner {
       allow get: if ownsInbox();
     }
