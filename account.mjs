@@ -1,9 +1,8 @@
-import { choices, programmes, agentUses, exclusiveUses } from './choices.mjs?v=programmes';
+import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=experience';
 
 const byId = id => document.getElementById(id);
 const form = byId('account');
 const { email, password } = form.elements;
-const fullName = form.elements.namedItem('name');
 const domain = /^[^\s@]+@ucd(?:connect)?\.ie$/i;
 const domainHelp = 'Enter your full UCD email address ending in @ucdconnect.ie or @ucd.ie.';
 const message = byId('message');
@@ -42,31 +41,64 @@ function syncProgramme() {
 ucdAffiliation.addEventListener('change', syncProgramme);
 programmeType.addEventListener('change', syncProgramme);
 
-const uses = [...agentUses, ...exclusiveUses].map(value => {
-  const label = document.createElement('label');
-  const box = document.createElement('input');
-  box.type = 'checkbox';
-  box.name = 'agentUses';
-  box.value = value;
-  label.append(box, value);
-  byId(exclusiveUses.includes(value) ? 'exclusive' : 'activities').append(label);
-  return box;
-});
-
-function syncUses(changed) {
-  if (changed?.checked) {
-    for (const box of uses) {
-      if (box !== changed && (exclusiveUses.includes(changed.value) || exclusiveUses.includes(box.value))) {
-        box.checked = false;
+// A required checkbox group needs at least one selection, not every box.
+function checklist(id, name, options, exclusive) {
+  const group = byId(id);
+  const boxes = [...options, ...exclusive].map(value => {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.name = name;
+    box.value = value;
+    label.append(box, value);
+    group.querySelector(exclusive.includes(value) ? '.exclusive' : '.options').append(label);
+    return box;
+  });
+  const selected = () => boxes.filter(box => box.checked).map(box => box.value);
+  function validate() {
+    boxes[0].setCustomValidity(selected().length ? '' : 'Tick at least one answer to this question.');
+  }
+  group.addEventListener('input', ({ target }) => {
+    if (target.checked) {
+      for (const box of boxes) {
+        if (box !== target && (exclusive.includes(target.value) || exclusive.includes(box.value))) {
+          box.checked = false;
+        }
       }
     }
-  }
-  uses[0].setCustomValidity(uses.some(box => box.checked) ? '' : 'Tick at least one answer about AI agent use.');
+    validate();
+  });
+  return { selected, validate };
 }
-byId('uses').addEventListener('input', event => syncUses(event.target));
+const uses = checklist('uses', 'agentUses', agentUses, exclusiveUses);
+const training = checklist('training', 'aiTraining', aiTraining, ['None']);
+
+// Show the full selection when a native dropdown is too narrow for the answer.
+const longAnswers = ['negotiationExperience', 'decisionRules', 'aiFluency', 'agentAutonomy'];
+const notes = longAnswers.map(name => {
+  const select = form.elements[name];
+  const note = document.createElement('small');
+  note.className = 'selection-note';
+  note.setAttribute('aria-hidden', 'true');
+  select.after(note);
+  function refresh() {
+    note.hidden = true;
+    if (!select.value || !select.clientWidth) return;
+    note.textContent = select.value;
+    note.style.font = getComputedStyle(select).font;
+    note.style.width = 'max-content';
+    note.style.position = 'absolute';
+    note.hidden = false;
+    note.hidden = note.scrollWidth <= select.clientWidth - 40;
+    note.removeAttribute('style');
+  }
+  select.addEventListener('change', refresh);
+  return refresh;
+});
+window.addEventListener('resize', () => notes.forEach(refresh => refresh()));
 
 const screens = {
-  register: ['Register for the hackathon', 'All fields are required. We’ll send you a link to verify your UCD email.', 'Register'],
+  register: ['Register for the hackathon', 'All fields are required and would help us offer a better hackathon experience next year. We’ll send you a link to verify your UCD email.', 'Register'],
   login: ['Sign in', 'Use your UCD email and the password you created for the hackathon.', 'Sign in'],
   reset: ['Reset password', 'Enter your UCD email to request a password reset link.', 'Send reset link'],
   resend: ['Resend verification', 'Enter your UCD email and hackathon password to request a fresh link.', 'Send verification email'],
@@ -99,7 +131,9 @@ function show(next) {
   byId('profile').hidden = !profile;
   for (const control of byId('profile').querySelectorAll('input, select')) control.disabled = !profile;
   syncProgramme();
-  syncUses();
+  uses.validate();
+  training.validate();
+  notes.forEach(refresh => refresh());
   byId('password-label').hidden = password.disabled = !needsPassword;
   password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
   password.minLength = mode === 'register' ? 8 : 1;
@@ -111,7 +145,6 @@ function show(next) {
   email.readOnly = mode === 'complete';
   if (verifiedUser) email.value = verifiedUser.email;
   email.setCustomValidity('');
-  fullName.setCustomValidity('');
   byId('heading').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -174,9 +207,10 @@ async function access(user) {
 }
 
 function answers() {
-  const data = { name: fullName.value.trim(), workExperience: form.elements.workExperience.valueAsNumber };
+  const data = { workExperience: form.elements.workExperience.valueAsNumber };
   for (const key of Object.keys(choices)) data[key] = form.elements[key].value;
-  data.agentUses = uses.filter(box => box.checked).map(box => box.value);
+  data.agentUses = uses.selected();
+  data.aiTraining = training.selected();
   if (data.ucdAffiliation === 'Student') {
     data.programmeType = programmeType.value;
     data.programme = programme.value;
@@ -235,7 +269,6 @@ form.addEventListener('input', event => {
 form.addEventListener('submit', event => {
   event.preventDefault();
   validateEmail();
-  if (!fullName.disabled && !fullName.value.trim()) fullName.setCustomValidity('Enter your full name.');
   if (form.reportValidity()) perform(submit);
 });
 

@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { choices, programmes, agentUses, exclusiveUses } from '../choices.mjs';
+import { choices, programmes, agentUses, exclusiveUses, aiTraining } from '../choices.mjs';
 const require = createRequire(import.meta.url);
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const { doc, collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, setLogLevel } = require('firebase/firestore');
@@ -15,7 +15,7 @@ const guest = env.unauthenticatedContext().firestore();
 const pending = as(uid, false);
 const owner = as(uid, true);
 const other = as('other', true, 'other@ucdconnect.ie');
-const data = { email, name: 'Test Person', workExperience: 0, createdAt: serverTimestamp(),
+const data = { email, aiTraining, workExperience: 0, createdAt: serverTimestamp(),
   confirmedAt: null, ...Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]])),
   ucdAffiliation: 'Faculty', agentUses };
 const confirm = { confirmedAt: serverTimestamp() };
@@ -30,7 +30,7 @@ try {
   for (const addr of ['a@example.org','x@ucd.ie.net','test@sub.ucd.ie','a@b@ucd.ie','x y@ucdconnect.ie']) {
     await deny(setDoc(ref(as(uid, true, addr)), { ...data, email: addr, ...confirm }));
   }
-  for (const change of [{name:''},{name:'  '},{name:'x'.repeat(10000)},{workExperience:51},{workExperience:-1},
+  for (const change of [{name:'Test Person'},{academicDiscipline:'Business'},{workExperience:51},{workExperience:-1},
       {workExperience:1.2},{workExperience:'1'},{email:'other@ucd.ie'},{createdAt:new Date(1)},confirm,
       {admin:true},{uid:'other'},{studentId:123}, ...Object.keys(choices).map(k => ({[k]:'invalid'}))]) {
     await deny(setDoc(ref(pending), { ...data, ...change }));
@@ -39,6 +39,16 @@ try {
     const copy = { ...data };
     delete copy[key];
     await deny(setDoc(ref(pending), copy));
+  }
+  for (const bad of [[], 'None', ['unknown'], ['None',aiTraining[0]], [aiTraining[0],aiTraining[0]]]) {
+    await deny(setDoc(ref(pending), { ...data, aiTraining:bad }));
+  }
+  for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency","agentAutonomy"]) {
+    for (const [i, answer] of choices[field].entries()) {
+      const key = uid + '-' + field + i;
+      await allow(setDoc(doc(as(key, false), 'registrations', key),
+        { ...data, [field]:answer, aiTraining:['None'] }));
+    }
   }
   const student = { ucdAffiliation:'Student' };
   const programme = programmes.MSc[0];
@@ -82,7 +92,17 @@ try {
     const key = uid + '-education-' + i;
     await allow(setDoc(doc(as(key, false), 'registrations', key), { ...data, highestCompletedEducation }));
   }
-  const earlier = { ...data };
+  const older = { ...data, name:'Test Person', academicDiscipline:'Business' };
+  for (const k of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency","agentAutonomy","aiTraining"]) delete older[k];
+  const olderId = uid + '-older';
+  const olderRef = doc(as(olderId,true), 'registrations', olderId);
+  await deny(setDoc(olderRef, { ...older, ...confirm }));
+  await env.withSecurityRulesDisabled(ctx =>
+    setDoc(doc(ctx.firestore(), 'registrations', olderId), older));
+  await deny(updateDoc(olderRef, { ...confirm, name:'Changed' }));
+  await deny(updateDoc(doc(as(olderId,true,'other@ucd.ie'), 'registrations', olderId), confirm));
+  await allow(updateDoc(olderRef, confirm));
+  const earlier = { ...older };
   for (const k of ['agentUses','ucdAffiliation','academicDiscipline','programmingExperience',
       'generativeAiUse','agentBuildingExperience','ragBuildingExperience']) delete earlier[k];
   const earlierId = uid + '-earlier';

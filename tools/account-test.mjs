@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { choices, programmes, agentUses, exclusiveUses } from '../choices.mjs';
+import { choices, programmes, agentUses, exclusiveUses, aiTraining } from '../choices.mjs';
 import { testSite } from './test-site.mjs';
 
 const project = 'demo-ucd-hackathon';
@@ -39,7 +39,7 @@ const login = async (email, password = pw) => {
   await click('submit');
 };
 async function profile() {
-  await fill('name', 'Test Participant');
+  await page.locator('#no-training input').check();
   for (const [k,v] of Object.entries(choices)) {
     const field = page.locator('[name="' + k + '"]');
     assert.deepEqual(await field.locator('option').evaluateAll(all => all.slice(1).map(o => o.value)), v);
@@ -53,6 +53,29 @@ try {
   await title('Register for the hackathon');
   assert.equal(await page.locator('[name=studentId]').count(), 0);
   assert.equal(await page.locator('[name=levelOfStudy]').count(), 0);
+  assert.equal(await page.locator('#email-hint').innerText(), 'Add your full working UCD email address');
+  assert.equal(await page.locator('[name=name], [name=academicDiscipline]').count(), 0);
+  assert.deepEqual((await page.locator('#profile h2').allTextContents()).slice(-3),
+    ['Strategic and competitive experience', 'Programming and AI experience', 'AI agent experience']);
+  assert.deepEqual(await page.locator('#profile select, #profile input[type=checkbox]').evaluateAll(nodes =>
+    [...new Set(nodes.map(el => el.name))].slice(-12)), [
+    'negotiationExperience', 'businessSimulations', 'hackathons', 'programmingExperience',
+    'decisionRules', 'generativeAiUse', 'aiFluency', 'aiTraining', 'agentUses', 'agentAutonomy',
+    'agentBuildingExperience', 'ragBuildingExperience']);
+  assert(await page.locator('#profile select').evaluateAll(nodes =>
+    nodes.every(el => el.required && (el.disabled || el.validity.valueMissing))));
+  const training = page.locator('#training-options input');
+  const none = page.locator('#no-training input');
+  assert(await training.first().evaluate(el => !el.checkValidity()));
+  await training.first().check();
+  await training.nth(1).check();
+  assert.equal(await page.locator('#training :checked').count(), 2);
+  await none.check();
+  assert.equal(await page.locator('#training :checked').count(), 1);
+  await training.first().check();
+  assert(!await none.isChecked());
+  await training.first().uncheck();
+  assert(await training.first().evaluate(el => !el.checkValidity()));
   const education = page.getByRole('combobox', { name: 'Highest completed education', exact: true });
   assert(await education.evaluate(el => el.required && el.validity.valueMissing));
   const affiliation = page.locator('[name=ucdAffiliation]');
@@ -100,6 +123,8 @@ try {
       await course.selectOption(programmes.MSc[0]);
       await uses.first().check();
       await uses.nth(1).check();
+      await training.first().check();
+      await training.nth(1).check();
     }
     const qualification = suffix === 'ucdconnect.ie' ? 'Secondary school' : 'Master’s degree (including MBA)';
     await education.selectOption(qualification);
@@ -121,7 +146,13 @@ try {
     assert.equal(saved.workExperience.integerValue, '50');
     assert.equal(saved.highestCompletedEducation.stringValue, qualification);
     assert(!('levelOfStudy' in saved));
-    assert.equal(Object.keys(saved).length, isStudent ? 22 : 20);
+    assert.equal(Object.keys(saved).length, isStudent ? 27 : 25);
+    assert(!('name' in saved) && !('academicDiscipline' in saved));
+    assert.deepEqual(saved.aiTraining.arrayValue.values.map(x => x.stringValue),
+      isStudent ? aiTraining.slice(0,2) : ['None']);
+    for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency","agentAutonomy"]) {
+      assert.equal(saved[field].stringValue, choices[field].at(-1));
+    }
     assert.equal(saved.ucdAffiliation.stringValue, isStudent ? 'Student' : 'Other');
     assert.equal(saved.programmeType?.stringValue, isStudent ? 'MSc' : undefined);
     assert.equal(saved.programme?.stringValue, isStudent ? programmes.MSc[0] : undefined);

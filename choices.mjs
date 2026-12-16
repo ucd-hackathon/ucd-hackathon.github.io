@@ -52,13 +52,35 @@ export const choices = {
     'Telecommunications', 'Other'],
   englishFluency: ['Native speaker', 'Fluent', 'Advanced', 'Intermediate', 'Basic'],
   ucdAffiliation: ['Student', 'Faculty', 'Professional staff', 'Researcher', 'Other'],
-  academicDiscipline: ['Business', 'Engineering', 'Computer Science', 'Science', 'Humanities',
-    'Social Sciences', 'Health Sciences', 'Other'],
+  negotiationExperience: ['None', 'Limited — occasional personal negotiations',
+    'Moderate — regular personal or occasional professional negotiations',
+    'Extensive — regular professional negotiations', 'Expert — negotiation is central to my role'],
+  businessSimulations: builds,
+  hackathons: builds,
+  decisionRules: ['None — I have never designed automated rules',
+    'Beginner — I have created simple rules such as Excel IF formulas',
+    'Intermediate — I have designed rules with multiple conditions',
+    'Advanced — I have developed complex automated decision-making systems',
+    'Expert — I regularly design and optimise automated decision-making systems'],
+  aiFluency: ['None — I have never used AI tools', 'Beginner — I use AI for simple tasks',
+    'Intermediate — I can refine prompts and evaluate AI responses',
+    'Advanced — I can design and manage complex AI-assisted workflows',
+    'Expert — I can develop, evaluate and optimise sophisticated AI systems'],
+  agentAutonomy: ['I have never used an AI agent', 'Gathering information only',
+    'Recommending decisions', 'Taking actions with my prior approval',
+    'Taking actions independently within predefined limits',
+    'Making and executing decisions independently without my prior approval', 'I am unsure'],
   programmingExperience: ['None', 'Beginner', 'Intermediate', 'Advanced', 'Expert'],
   generativeAiUse: ['Never', 'Less than monthly', 'Monthly', 'Weekly', 'Daily', 'Multiple times daily'],
   agentBuildingExperience: builds,
   ragBuildingExperience: builds
 };
+
+export const aiTraining = [
+  'Independent learning or online tutorials', 'Online courses or certifications',
+  'University modules covering AI', 'University degree specialising in AI or machine learning',
+  'Professional or employer-sponsored training', 'AI workshops or bootcamps', 'Other'
+];
 
 export const agentUses = [
   'Shopping online', 'Selling products to others', 'Researching a topic',

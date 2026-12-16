@@ -36,19 +36,31 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   #full-programme:not(:empty) { display: block; }
 }
 #rag-example { margin-top: -8px; }
-#uses { margin: 22px 0 16px; }
-#uses legend { font-size: .91rem; font-weight: 700; padding: 0; }
-#activities, #exclusive { display: grid; column-gap: 18px; }
-#activities { margin-top: 8px; }
-#exclusive { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
-#uses label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 500; }
-#uses input { flex: none; width: 19px; height: 19px; padding: 0; margin: 0; accent-color: var(--navy); }
+.checklist { margin: 22px 0 16px; }
+#uses { margin-top: 0; }
+.checklist legend { font-size: .91rem; font-weight: 700; padding: 0; }
+.checklist .options, .checklist .exclusive { display: grid; column-gap: 18px; }
+.checklist .options { margin-top: 8px; }
+.checklist .exclusive { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.checklist label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 500; }
+.checklist input { flex: none; width: 19px; height: 19px; padding: 0; margin: 0; accent-color: var(--navy); }
 label { min-width: 0; font-size: .91rem; font-weight: 700; }
 input, select {
   display: block; width: 100%; margin-top: 5px;
   padding: 10px 12px; height: 46px; border: 1px solid #aebed1;
   background-color: #fbfcfe; border-radius: 8px; color: inherit;
   font: 400 1rem var(--font); text-overflow: ellipsis;
+}
+.selection-note { margin: 4px 0 0; }
+@supports (grid-template-rows: subgrid) {
+  .answers:has(.selection-note) { row-gap: 0; }
+  .answers:has(.selection-note) > label {
+    display: grid; align-self: stretch; align-items: end;
+    grid-row: span 3; grid-template-rows: subgrid; padding-bottom: 12px;
+  }
+  .answers:has(.selection-note) select { min-width: 0; }
+  .answers:has(.selection-note) + .answers { margin-top: 2px; }
+  .answers:has(.selection-note) + .checklist { margin-top: 10px; }
 }
 input:focus, select:focus { outline: 2px solid var(--navy); outline-offset: 1px; }
 input:read-only { background: var(--mist); }
@@ -82,14 +94,13 @@ button:disabled { opacity: .6; cursor: wait; }
 #message.error { color: #942627; background: #fff0ef; }
 #message:empty { display: none; }
 @media (min-width: 640px) {
-  .wide .credentials, .personal, .answers.pair, #activities, #exclusive { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wide .credentials, .answers.pair, .checklist .options, .checklist .exclusive { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #rag-example { grid-column: 2; }
-  .name { grid-column: span 2; }
   .wide .credentials:has([hidden]) { grid-template-columns: 1fr; }
 }
 @media (min-width: 900px) {
-  .answers, #activities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .personal { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .answers, .checklist .options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .answers.single { grid-template-columns: minmax(0, 1fr); }
   .programme { grid-column: span 2; }
 }
 @media (max-width: 480px) {

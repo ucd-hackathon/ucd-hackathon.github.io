@@ -14,12 +14,6 @@ service cloud.firestore {
     function verified() {
       return request.auth.token.email_verified == true;
     }
-    // Older forms recorded current study. Preserve those answers at confirmation only.
-    function validEducation(data, legacy) {
-      return legacy
-        ? !('highestCompletedEducation' in data) && data.levelOfStudy in levelOfStudyOptions()
-        : !('levelOfStudy' in data) && data.highestCompletedEducation in educationOptions();
-    }
     function validProgramme(data) {
       let courses = {
         "MSc": ["MSc in Accounting and Financial Management", "MSc in Aviation Finance",
@@ -67,46 +61,90 @@ service cloud.firestore {
             "Automating work tasks", "Other"]) ||
           (uses.size() == 1 && uses[0] in ["I haven’t used AI agents", "I’m not sure whether I’ve used one"]));
     }
+    function validTraining(training) {
+      return training is list && training.size() > 0 && training.size() <= 7
+        && training.toSet().size() == training.size()
+        && (training == ['None'] || training.hasOnly([
+          "Independent learning or online tutorials",
+          "Online courses or certifications",
+          "University modules covering AI",
+          "University degree specialising in AI or machine learning",
+          "Professional or employer-sponsored training",
+          "AI workshops or bootcamps",
+          "Other"
+        ]));
+    }
     function validProfile(data) {
+      let counts = ["Never", "Once", "2–5 times", "6–10 times", "More than 10 times"];
       return data.ucdAffiliation in ["Student", "Faculty", "Professional staff", "Researcher", "Other"]
-        && data.academicDiscipline in ["Business", "Engineering", "Computer Science", "Science", "Humanities",
-          "Social Sciences", "Health Sciences", "Other"]
+        && data.businessSimulations in counts && data.hackathons in counts
+        && validTraining(data.aiTraining)
+        && data.negotiationExperience in [
+          "None",
+          "Limited — occasional personal negotiations",
+          "Moderate — regular personal or occasional professional negotiations",
+          "Extensive — regular professional negotiations",
+          "Expert — negotiation is central to my role"
+        ]
+        && data.decisionRules in [
+          "None — I have never designed automated rules",
+          "Beginner — I have created simple rules such as Excel IF formulas",
+          "Intermediate — I have designed rules with multiple conditions",
+          "Advanced — I have developed complex automated decision-making systems",
+          "Expert — I regularly design and optimise automated decision-making systems"
+        ]
+        && data.aiFluency in [
+          "None — I have never used AI tools",
+          "Beginner — I use AI for simple tasks",
+          "Intermediate — I can refine prompts and evaluate AI responses",
+          "Advanced — I can design and manage complex AI-assisted workflows",
+          "Expert — I can develop, evaluate and optimise sophisticated AI systems"
+        ]
+        && data.agentAutonomy in [
+          "I have never used an AI agent",
+          "Gathering information only",
+          "Recommending decisions",
+          "Taking actions with my prior approval",
+          "Taking actions independently within predefined limits",
+          "Making and executing decisions independently without my prior approval",
+          "I am unsure"
+        ]
         && data.programmingExperience in ["None", "Beginner", "Intermediate", "Advanced", "Expert"]
         && data.generativeAiUse in ["Never", "Less than monthly", "Monthly", "Weekly", "Daily",
           "Multiple times daily"]
-        && data.agentBuildingExperience in ["Never", "Once", "2–5 times", "6–10 times", "More than 10 times"]
-        && data.ragBuildingExperience in ["Never", "Once", "2–5 times", "6–10 times", "More than 10 times"]
+        && data.agentBuildingExperience in counts && data.ragBuildingExperience in counts
         && validUses(data.agentUses)
         && (data.ucdAffiliation == 'Student' ? validProgramme(data)
             : !data.keys().hasAny(['programmeType', 'programme']));
     }
-    function valid(data, legacy, extended) {
-      let newFields = ["ucdAffiliation", "academicDiscipline", "programmingExperience", "generativeAiUse",
-        "agentBuildingExperience", "ragBuildingExperience", "agentUses", "programmeType",
-        "programme"];
-      return data.keys().hasOnly(['email','name','workExperience','createdAt','confirmedAt',
-        'age','gender','nationality','country','levelOfStudy','highestCompletedEducation',
-        'occupation','industry','englishFluency'].concat(newFields))
-        && (extended ? validProfile(data) : !data.keys().hasAny(newFields))
+    function valid(data) {
+      return data.keys().hasOnly(['email','workExperience','createdAt','confirmedAt',
+        'age','gender','nationality','country','highestCompletedEducation','occupation','industry',
+        'englishFluency','ucdAffiliation','programmeType','programme','programmingExperience',
+        'generativeAiUse','agentBuildingExperience','ragBuildingExperience','agentUses',
+        'negotiationExperience','businessSimulations','hackathons','decisionRules',
+        'aiFluency','aiTraining','agentAutonomy'])
+        && validProfile(data)
         && data.email == request.auth.token.email
-        && data.name is string && data.name.size() <= 120 && data.name.matches('.*[^\\s].*')
         && data.workExperience is int && data.workExperience >= 0 && data.workExperience <= 50
         && data.createdAt is timestamp
         && (data.confirmedAt == null || data.confirmedAt is timestamp)
         && data.age in ageOptions() && data.gender in genderOptions()
         && data.nationality in nationalityOptions() && data.country in nationalityOptions()
-        && validEducation(data, legacy) && data.occupation in occupationOptions()
+        && data.highestCompletedEducation in educationOptions() && data.occupation in occupationOptions()
         && data.industry in industryOptions() && data.englishFluency in englishFluencyOptions();
     }
     match /registrations/{uid} {
       allow get: if isOwner(uid) && verified()
         && (resource == null || resource.data.email == request.auth.token.email);
-      allow create: if isOwner(uid) && valid(request.resource.data, false, true)
+      allow create: if isOwner(uid) && valid(request.resource.data)
         && request.resource.data.createdAt == request.time
         && (verified() ? request.resource.data.confirmedAt == request.time
                        : request.resource.data.confirmedAt == null);
+      // Pending registrations keep their original answers across form versions.
+      // Only their verified owner can set the confirmation timestamp once.
       allow update: if isOwner(uid) && verified()
-        && valid(request.resource.data, 'levelOfStudy' in resource.data, 'ucdAffiliation' in resource.data)
+        && resource.data.email == request.auth.token.email
         && resource.data.confirmedAt == null && request.resource.data.confirmedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedAt']);
     }
@@ -170,11 +208,6 @@ service cloud.firestore {
       return [
         "Below secondary level", "Secondary school", "Certificate or diploma", "Bachelor’s degree",
         "Postgraduate certificate or diploma", "Master’s degree (including MBA)", "Doctorate (including PhD)", "Other"
-      ];
-    }
-    function levelOfStudyOptions() {
-      return [
-        "Undergraduate", "Postgraduate (Masters)", "Postgraduate (PhD)", "MBA", "Other"
       ];
     }
     function occupationOptions() {
