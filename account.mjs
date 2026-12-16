@@ -75,15 +75,18 @@ const uses = checklist('uses', 'agentUses', agentUses, exclusiveUses);
 const training = checklist('training', 'aiTraining', aiTraining, ['None']);
 
 const autonomy = form.elements.agentAutonomy;
-const [noAgentUse] = exclusiveUses;
-const [neverUsedAgent] = choices.agentAutonomy;
+const [noAgentUse, unsureAgentUse] = exclusiveUses;
+const automaticAnswers = new Map([
+  [noAgentUse, 'I have never used an AI agent'],
+  [unsureAgentUse, 'I am unsure']
+]);
 let autoSelected = false;
 function syncAutonomy() {
-  const noUse = uses.selected().includes(noAgentUse);
-  autonomy.disabled = noUse || byId('profile').hidden;
-  if (noUse || autoSelected) {
-    autonomy.value = noUse ? neverUsedAgent : '';
-    autoSelected = noUse;
+  const answer = automaticAnswers.get(uses.selected()[0]);
+  autonomy.disabled = !!answer || byId('profile').hidden;
+  if (answer || autoSelected) {
+    autonomy.value = answer ?? '';
+    autoSelected = !!answer;
     autonomy.dispatchEvent(new Event('change'));
   }
 }

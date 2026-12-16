@@ -125,6 +125,13 @@ try {
   const autonomy = page.locator('[name=agentAutonomy]');
   const neverUsed = 'I have never used an AI agent';
   const noUse = page.getByRole('checkbox', { name: 'I haven’t used AI agents', exact: true });
+  const unsure = page.getByRole('checkbox', { name: 'I’m not sure whether I’ve used one', exact: true });
+  await unsure.check();
+  assert.equal(await autonomy.inputValue(), 'I am unsure');
+  assert(await autonomy.isDisabled());
+  await unsure.uncheck();
+  assert(await autonomy.evaluate(el => !el.disabled && el.validity.valueMissing));
+  await unsure.check();
   await noUse.check();
   assert.equal(await autonomy.inputValue(), neverUsed);
   assert(await autonomy.isDisabled());
@@ -139,10 +146,12 @@ try {
   assert.equal(await page.locator('#uses :checked').count(), 2);
   await exclusive.first().check();
   assert.equal(await autonomy.inputValue(), neverUsed);
-  await exclusive.last().check();
-  assert.equal(await autonomy.inputValue(), '');
+  await unsure.check();
+  assert.equal(await autonomy.inputValue(), 'I am unsure');
+  assert(await autonomy.isDisabled());
   assert.equal(await page.locator('#uses :checked').count(), 1);
   await uses.first().check();
+  assert(await autonomy.evaluate(el => !el.disabled && el.validity.valueMissing));
   assert.equal(await page.locator('#exclusive :checked').count(), 0);
   await uses.first().uncheck();
   assert(await uses.first().evaluate(el => !el.checkValidity()));
@@ -272,9 +281,13 @@ try {
   await login(interrupted);
   await title('Finish registration');
   await profile();
+  await unsure.check();
   await click('submit');
   await title('You’re registered');
-  assert((await records(interrupted))[0].confirmedAt.timestampValue);
+  const [recovered] = await records(interrupted);
+  assert(recovered.confirmedAt.timestampValue);
+  assert.equal(recovered.agentAutonomy.stringValue, 'I am unsure');
+  assert.deepEqual(recovered.agentUses.arrayValue.values.map(x => x.stringValue), [exclusiveUses[1]]);
   console.log('Verified email link in a different browser session and recovered an interrupted registration');
   // Only test destructive actions against the demo Auth emulator.
   const users = async () => {
