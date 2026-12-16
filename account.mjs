@@ -74,6 +74,21 @@ function checklist(id, name, options, exclusive) {
 const uses = checklist('uses', 'agentUses', agentUses, exclusiveUses);
 const training = checklist('training', 'aiTraining', aiTraining, ['None']);
 
+const autonomy = form.elements.agentAutonomy;
+const [noAgentUse] = exclusiveUses;
+const [neverUsedAgent] = choices.agentAutonomy;
+let autoSelected = false;
+function syncAutonomy() {
+  const noUse = uses.selected().includes(noAgentUse);
+  autonomy.disabled = noUse || byId('profile').hidden;
+  if (noUse || autoSelected) {
+    autonomy.value = noUse ? neverUsedAgent : '';
+    autoSelected = noUse;
+    autonomy.dispatchEvent(new Event('change'));
+  }
+}
+byId('uses').addEventListener('change', syncAutonomy);
+
 // Show the full selection when a native dropdown is too narrow for the answer.
 const longAnswers = ['negotiationExperience', 'decisionRules', 'aiFluency', 'agentAutonomy'];
 const notes = longAnswers.map(name => {
@@ -139,6 +154,7 @@ function show(next) {
   byId('profile').hidden = !profile;
   for (const control of byId('profile').querySelectorAll('input, select')) control.disabled = !profile;
   syncProgramme();
+  syncAutonomy();
   uses.validate();
   training.validate();
   notes.forEach(refresh => refresh());

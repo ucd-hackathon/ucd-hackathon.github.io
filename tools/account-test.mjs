@@ -51,6 +51,7 @@ const login = async (email, password = pw) => {
 };
 async function profile() {
   await page.locator('#no-training input').check();
+  await page.locator('#exclusive input').first().uncheck();
   for (const [k,v] of Object.entries(choices)) {
     const field = page.locator('[name="' + k + '"]');
     assert.deepEqual(await field.locator('option').evaluateAll(all => all.slice(1).map(o => o.value)), v);
@@ -121,12 +122,25 @@ try {
   }
   const uses = page.locator('#activities input');
   const exclusive = page.locator('#exclusive input');
+  const autonomy = page.locator('[name=agentAutonomy]');
+  const neverUsed = 'I have never used an AI agent';
+  const noUse = page.getByRole('checkbox', { name: 'I haven’t used AI agents', exact: true });
+  await noUse.check();
+  assert.equal(await autonomy.inputValue(), neverUsed);
+  assert(await autonomy.isDisabled());
+  await noUse.uncheck();
+  assert(await autonomy.isEnabled());
+  assert(await autonomy.evaluate(el => el.validity.valueMissing));
+  await autonomy.selectOption('Recommending decisions');
   assert(await uses.first().evaluate(el => !el.checkValidity()));
   await uses.first().check();
   await uses.nth(1).check();
+  assert.equal(await autonomy.inputValue(), 'Recommending decisions');
   assert.equal(await page.locator('#uses :checked').count(), 2);
   await exclusive.first().check();
+  assert.equal(await autonomy.inputValue(), neverUsed);
   await exclusive.last().check();
+  assert.equal(await autonomy.inputValue(), '');
   assert.equal(await page.locator('#uses :checked').count(), 1);
   await uses.first().check();
   assert.equal(await page.locator('#exclusive :checked').count(), 0);
@@ -150,6 +164,8 @@ try {
       await type.selectOption('MSc');
       await course.selectOption(programmes.MSc[0]);
       await uses.first().check();
+      assert.equal(await autonomy.inputValue(), '');
+      await autonomy.selectOption('Gathering information only');
       await uses.nth(1).check();
       await training.first().check();
       await training.nth(1).check();
@@ -178,7 +194,8 @@ try {
     assert(!('name' in saved) && !('academicDiscipline' in saved));
     assert.deepEqual(saved.aiTraining.arrayValue.values.map(x => x.stringValue),
       isStudent ? aiTraining.slice(0,2) : ['None']);
-    for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency","agentAutonomy"]) {
+    assert.equal(saved.agentAutonomy.stringValue, isStudent ? 'Gathering information only' : neverUsed);
+    for (const field of ["negotiationExperience","businessSimulations","hackathons","decisionRules","aiFluency"]) {
       assert.equal(saved[field].stringValue, choices[field].at(-1));
     }
     assert.equal(saved.ucdAffiliation.stringValue, isStudent ? 'Student' : 'Other');
