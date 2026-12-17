@@ -51,7 +51,7 @@ export function roster({forms,accounts}) {
     const confirmed = timestamp(form?.confirmedAt);
     const joined = account?.created ? new Date(account.created) : null;
     const registration = !form ? 'No saved form' : confirmed ? 'Confirmed' : 'Submitted';
-    return {uid:form?.uid ?? account.uid, email, state, registration, verification, created, confirmed, joined, answers};
+    return {login:account?.email ?? email, uid:form?.uid ?? account.uid, email, state, registration, verification, created, confirmed, joined, answers};
   }
   const rows = forms.map(form => {
     const row = entry(form,identities.get(form.uid));
@@ -70,7 +70,7 @@ function node(tag, value, className) {
   return el;
 }
 
-function details(row, labels, reminders, data) {
+function details(row, labels, reminders, data, active) {
   const item = node('details');
   const summary = node('summary');
   const title = node('span',row.email,'reg-email');
@@ -96,6 +96,32 @@ function details(row, labels, reminders, data) {
   item.append(summary);
   reminders.addButton(item,row);
   item.append(answers);
+  if (data.erase && row.uid !== data.owner) {
+    const remove = node('button','Delete user and data');
+    remove.type = 'button';
+    remove.style.color = '#a32020';
+    if (row.login !== row.email) pair('Current login',row.login);
+    remove.onclick = async () => {
+      if (!active()) return;
+      const email = window.prompt('Permanently delete the login, registration, feedback, screenshots, activity and reminders for ' +
+        row.login + '? This cannot be undone.\n\nType ' + row.login + ' to confirm.');
+      if (email === null) return;
+      if (email.trim() !== row.login) return window.alert('Email did not match. Nothing was deleted.');
+      remove.disabled = true;
+      remove.textContent = 'Deleting…';
+      try {
+        await data.erase({uid:row.uid,email:row.login});
+        window.location.reload();
+      } catch {
+        if (!active()) return;
+        remove.disabled = false;
+        remove.textContent = 'Retry deletion';
+        window.alert('Deletion could not be confirmed. Access may be restricted and some records may already be gone. Refresh and retry.');
+      }
+    };
+    item.append(remove);
+  }
+
   return item;
 }
 
@@ -126,7 +152,7 @@ export function showRegistrations(firebase) {
       const term = search.value.trim().toLowerCase();
       const matches = rows.filter(r => (!filter.value || filter.value === r.verification) &&
         (!term || [r.email,r.uid,r.state,r.registration,...r.answers].join(' ').toLowerCase().includes(term)));
-      list.replaceChildren(...matches.slice(offset,offset+size).map(row=>details(row,labels,reminders,data)));
+      list.replaceChildren(...matches.slice(offset,offset+size).map(row=>details(row,labels,reminders,data,active)));
       previous.hidden = next.hidden = matches.length <= size;
       previous.disabled = !offset;
       next.disabled = offset+size >= matches.length;

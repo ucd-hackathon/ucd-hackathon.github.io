@@ -13,6 +13,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/deletedAccounts/$(uid))
         && request.auth.token.firebase.sign_in_provider == 'password'
         && request.auth.token.email is string
         && request.auth.token.email_verified is bool
@@ -156,8 +157,9 @@ service cloud.firestore {
         : before.confirmedAt is timestamp && changed.hasOnly(answerFields()) && valid(after));
     }
     match /registrations/{uid} {
+      allow delete: if lockedForDeletion(uid);
       allow list: if ownsInbox() && request.query.limit <= 100;
-      allow get: if isOwner(uid) && verified()
+      allow get: if ownsInbox() || isOwner(uid) && verified()
         && (resource == null || resource.data.email == request.auth.token.email);
       allow create: if isOwner(uid) && valid(request.resource.data)
         && request.resource.data.keys().hasOnly(answerFields().concat(['email','createdAt','confirmedAt']))
@@ -197,6 +199,7 @@ service cloud.firestore {
     // A single write-only counter per registered account. Session boundaries
     // are decided by server time, including across simultaneous tabs.
     match /activity/{uid} {
+      allow delete: if lockedForDeletion(uid);
       function allowed() {
         return request.time < timestamp.date(2027, 3, 2)
           && isOwner(uid)
@@ -219,11 +222,24 @@ service cloud.firestore {
         && request.resource.data.seconds == 0 && request.resource.data.entered == request.time;
       allow update: if allowed() && verified() && next(resource.data, request.resource.data);
     }
+    function canErase(uid) {
+      return ownsInbox() && uid != request.auth.uid;
+    }
+    function lockedForDeletion(uid) {
+      return canErase(uid) && exists(/databases/$(database)/documents/deletedAccounts/$(uid));
+    }
+    match /deletedAccounts/{uid} {
+      allow create, update: if canErase(uid)
+        && request.resource.data.keys().hasOnly(['expiresAt'])
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(3, 'h');
+    }
     match /adminAccess/owner {
       allow get: if ownsInbox();
     }
     // Per-account cooldown shared across tabs. Never store addresses or verification links here.
     match /verificationReminders/{uid} {
+      allow delete: if lockedForDeletion(uid) || (ownsInbox() && uid.matches('^[0-9a-f]{64}$'));
       allow get: if ownsInbox();
       allow create, update: if ownsInbox()
         && request.resource.data.keys().hasOnly(['attemptedAt'])
@@ -231,6 +247,7 @@ service cloud.firestore {
         && (resource == null || request.time >= resource.data.attemptedAt + duration.value(10, 'm'));
     }
     match /feedback/{id} {
+      allow delete: if lockedForDeletion(resource.data.uid);
       allow get: if ownsInbox();
       allow list: if ownsInbox() && request.query.limit <= 10;
       allow create: if isOwner(request.resource.data.uid) && verified()

@@ -92,7 +92,8 @@ export async function readRegistrations(isActive) {
     for (const item of page.docs) activity.set(item.id, item.data());
     last = page.size === 100 ? page.docs.at(-1) : null;
   } while (last);
-  return {activity, forms, accounts, send, sender:{clientId:settings.senderClientId, email:settings.senderEmail}};
+  const erase = httpsCallable(service, 'deleteParticipant', {timeout:110000});
+  return {activity, forms, accounts, send, erase, owner:settings.uid, sender:{clientId:settings.senderClientId, email:settings.senderEmail}};
 }
 
 export async function sendFeedback(user, { message, name, screenshots }) {

@@ -170,7 +170,7 @@ try {
   await allow(list(admin));
   await deny(list(admin, 11));
   await deny(getDocs(collection(admin, 'feedback')));
-  await deny(getDoc(ref(admin)));
+  await allow(getDoc(ref(admin)));
   await deny(updateDoc(doc(admin, 'feedback', receipt.id), {message:'edit'}));
   await deny(deleteDoc(doc(admin, 'feedback', receipt.id)));
   for (const db of [owner, admin, guest, as('replacement',true,inboxOwner.email),

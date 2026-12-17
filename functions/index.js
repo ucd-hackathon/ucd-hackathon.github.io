@@ -76,3 +76,18 @@ exports.resendVerification = onCall({
   }
   return results;
 });
+
+
+const {erase} = require('./erase');
+
+exports.deleteParticipant = onCall({
+  region: 'europe-west1',
+  serviceAccount: 'participant-deleter@ucd-hackathon.iam.gserviceaccount.com',
+  cors: process.env.FUNCTIONS_EMULATOR ? true : 'https://ucd-hackathon.github.io',
+  minInstances: 0, maxInstances: 2, memory: '256MiB', timeoutSeconds: 100
+}, async request => {
+  request.rawRequest.res.set('Cache-Control', 'private, no-store');
+  const owner = await assertOwner(request);
+  await erase(request.data || {}, request.auth.uid, getAuth(), owner, forbidden);
+  return {deleted:true};
+});
