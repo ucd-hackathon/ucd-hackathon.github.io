@@ -38,6 +38,34 @@
   <meta name="theme-color" content="#002548">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <style>
+    /* Keep hidden controls hidden and icons small even if the CSS is unavailable. */
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    .brand-mark { width: 40px; height: 40px; }
+    .nav-toggle { display: none; }
+  </style>
+  <script>
+    // Inline on both pages to catch early failures without another network dependency.
+    document.addEventListener('error', ({ target: link }) => {
+      if (!(link instanceof HTMLLinkElement) || link.rel !== 'stylesheet') return;
+      const attempt = Number(link.dataset.retry || 0);
+      const delay = [0, 750, 2500][attempt];
+      if (delay === undefined) return;
+      setTimeout(() => {
+        // Preserve cascade order and attributes. Only change URLs that we host.
+        const next = link.cloneNode();
+        next.dataset.retry = attempt + 1;
+        const url = new URL(link.href);
+        if (url.origin === location.origin) {
+          url.searchParams.set('retry', next.dataset.retry);
+          next.href = url.href;
+        }
+        link.replaceWith(next);
+      }, delay);
+    }, true);
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=profile">
   <script src="config.js"></script>

@@ -31,6 +31,32 @@ try {
   await page.screenshot({ path: path.join(HERE, 'shot-desktop.png'), fullPage: true });
   await page.close();
 
+  // Interrupt each local stylesheet once, including styles that load before config.js.
+  for (const screen of ['index.html', 'account.html#login']) {
+    page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    const requests = new Map();
+    let navigations = 0;
+    page.on('request', request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
+    });
+    await page.route(url + '*.css*', route => {
+      const css = new URL(route.request().url());
+      const attempts = requests.get(css.pathname) || [];
+      requests.set(css.pathname, attempts);
+      attempts.push(css.search);
+      return attempts.length === 1 ? route.abort('failed') : route.continue();
+    });
+    await page.goto(url + screen);
+    await page.waitForFunction(() => [...document.querySelectorAll('link[rel="stylesheet"]')]
+      .every(link => new URL(link.href).origin !== location.origin || link.sheet), null, { timeout: 8000 });
+    t(navigations === 1 && requests.has('/styles.css') && (!screen.startsWith('account') || requests.has('/account.css')),
+      screen + ' recovers styling without a page reload');
+    t([...requests.values()].every(attempts => attempts.length === 2 && attempts[0] !== attempts[1] &&
+      new URLSearchParams(attempts[0]).get('v') === new URLSearchParams(attempts[1]).get('v')),
+      screen + ' retries each failed sheet once with a fresh URL and the original version');
+    await page.close();
+  }
+
   const cfg = readFileSync(path.join(ROOT, 'config.js'), 'utf8')
     .replace("start: ''", "start: '2027-03-06T08:30:00+00:00'")
     .replace('partners: [', "partners: [ { name: 'Example', file: 'favicon.svg', url: 'https://example.com' },");
