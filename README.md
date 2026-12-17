@@ -218,6 +218,6 @@ Run node tools/delete-emulator.cjs with the demo-ucd-hackathon Auth, Firestore a
 
 ## One-click confirmation
 
-The Firebase email callback is https://ucd-hackathon.github.io/confirm.html. Open verification links in a browser with JavaScript enabled. The page checks the operation before applying the one-time code and does not sign the visitor in. Other email actions use the standard Firebase handler.
+Administrator reminders use https://ucd-hackathon.github.io/confirm.html. Open verification links in a browser with JavaScript enabled. The page checks the operation before applying the one-time code and does not sign the visitor in. Other email actions use the standard Firebase handler.
 
-For attendance, use Registration in the refreshed admin roster or workbook. Confirmed means an active verified account and a saved form matching both UID and email. The legacy confirmedAt field records first verified access, which may be later or never. No privileged database writer is needed. A user without a form must still submit one. To roll back the email handler, restore https://ucd-hackathon.firebaseapp.com/__/auth/action as the Firebase email callback and retain confirm.html for outstanding links.
+For attendance, use Registration in the refreshed admin roster or workbook. Confirmed means an active verified account and a saved form matching both UID and email. The legacy confirmedAt field records first verified access, which may be later or never. No privileged database writer is needed. A user without a form must still submit one. Firebase standard mail still uses its default handler, which can require Complete verification. The return URL is omitted for verification only. Keep confirm.html available for outstanding reminders.

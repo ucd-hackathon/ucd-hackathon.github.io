@@ -3,7 +3,15 @@ const {createHash} = require('node:crypto');
 
 const cooldown = 10 * 60 * 1000;
 const allowed = /^[a-z0-9._%+'-]+@ucd(?:connect)?\.ie$/i;
-const login = 'https://ucd-hackathon.github.io/account.html#login';
+function confirmationLink(raw) {
+  const source = new URL(raw);
+  const code = source.searchParams.get('oobCode');
+  if (source.searchParams.get('mode') !== 'verifyEmail' || !code) throw Error('Missing verification action');
+  const target = new URL('https://ucd-hackathon.github.io/confirm.html');
+  target.searchParams.set('mode','verifyEmail');
+  target.searchParams.set('oobCode',code);
+  return target.href;
+}
 
 function validTargets(targets) {
   return Array.isArray(targets) && targets.length > 0 && targets.length <= 10 &&
@@ -43,14 +51,14 @@ async function deliver(target, {auth, reserve, send}) {
     const user = await auth.getUser(uid);
     if (!eligible(user)) return 'skipped';
     if (!await reserve(uid)) return 'recent';
-    const link = await auth.generateEmailVerificationLink(user.email,{url:login});
+    const link = await auth.generateEmailVerificationLink(user.email);
     // If the account was removed or changed during link generation, discard the link.
     if (!eligible(await auth.getUser(uid))) return 'skipped';
-    await send(user.email,link);
+    await send(user.email,confirmationLink(link));
     return 'sent';
   } catch (error) {
     if (error.code === 'auth/user-not-found') return 'skipped';
     return 'failed';
   }
 }
-module.exports = {validTargets, claim, deliver};
+module.exports = {validTargets, claim, deliver, confirmationLink};

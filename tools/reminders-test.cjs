@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {validTargets,deliver} = require('../functions/reminders');
 const {gmailSender} = require('../functions/sender');
 const first = {uid:'first',email:'participant@ucd.ie'};
-const link = 'https://example.invalid/fixture';
+const link = 'https://example.invalid/fixture?mode=verifyEmail&oobCode=fixture';
 const sender = 'example@gmail.com';
 assert(validTargets([first]));
 for (const bad of [null, [], [first,first], [{...first,email:'not@ucd.ie.invalid'}],
@@ -41,7 +41,7 @@ const user = {...first,emailVerified:false,disabled:false,providerData:[{provide
   assert(messages[0].headers.includes('To: '+first.email+'\r\n'));
   assert.equal(messages.length,1);
   assert(!/^(Cc|Bcc):/im.test(messages[0].headers));
-  assert(messages[0].body.includes(link));
+  assert(messages[0].body.includes('https://ucd-hackathon.github.io/confirm.html?mode=verifyEmail&oobCode=fixture'));
   assert(messages[0].body.includes('No login is required'));
   identity = 'different@gmail.com';
   await assert.rejects(gmailSender('test',sender));

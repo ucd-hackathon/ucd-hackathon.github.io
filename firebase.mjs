@@ -129,8 +129,8 @@ export async function authenticate(email, password, create) {
   return (await action(auth, email, password)).user;
 }
 
-export async function sendLink(user, status = 'resend') {
-  await sendEmailVerification(user, {url: 'https://ucd-hackathon.github.io/account.html#' + status});
+export async function sendLink(user) {
+  await sendEmailVerification(user);
 }
 
 const cutoff = Date.parse('2027-03-02T00:00:00Z');
