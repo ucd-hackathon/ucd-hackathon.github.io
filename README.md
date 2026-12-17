@@ -210,7 +210,7 @@ The GitHub Pages deployment is separate.
 
 ## Participant deletion
 
-Expand a registration and choose Delete user and data. Confirm with the current login email. The owner cannot delete their own account. Retry incomplete deletions from the refreshed roster.
+Expand a registration and choose Delete user and data. Type DELETE to confirm. The owner cannot delete their own account. Retry incomplete deletions from the refreshed roster.
 
 The deleteParticipant callable uses participant-deleter with firebaseauth.users.get and firebaseauth.users.delete only. Firestore checks the requesting owner's token. Enable TTL for deletedAccounts.expiresAt. Temporary locks contain only the UID as document ID and an expiry two hours later. Expired locks are removed asynchronously. Deletion covers the login, registration, activity, feedback including images and verification cooldown. It cannot recall email, exports or backups. Future registration is allowed.
 

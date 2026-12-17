@@ -1,6 +1,6 @@
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=industry';
 import { showProfile } from './profile-menu.mjs?v=delete2';
-import { showInbox } from './admin.mjs?v=delete2';
+import { showInbox } from './admin.mjs?v=delete3';
 import { showFeedback, onFeedback, collectFeedback } from './feedback.mjs?v=1';
 
 const byId = id => document.getElementById(id);

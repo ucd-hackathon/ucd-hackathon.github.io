@@ -103,10 +103,10 @@ function details(row, labels, reminders, data, active) {
     if (row.login !== row.email) pair('Current login',row.login);
     remove.onclick = async () => {
       if (!active()) return;
-      const email = window.prompt('Permanently delete the login, registration, feedback, screenshots, activity and reminders for ' +
-        row.login + '? This cannot be undone.\n\nType ' + row.login + ' to confirm.');
-      if (email === null) return;
-      if (email.trim() !== row.login) return window.alert('Email did not match. Nothing was deleted.');
+      const confirmation = window.prompt('Permanently delete the login, registration, feedback, screenshots, activity and reminders for ' +
+        row.login + '? This cannot be undone.\n\nType DELETE to confirm.');
+      if (confirmation === null) return;
+      if (confirmation !== 'DELETE') return window.alert('Confirmation did not match. Nothing was deleted.');
       remove.disabled = true;
       remove.textContent = 'Deleting…';
       try {
