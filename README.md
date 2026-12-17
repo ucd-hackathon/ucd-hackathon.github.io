@@ -215,3 +215,9 @@ Expand a registration and choose Delete user and data. Type DELETE to confirm. T
 The deleteParticipant callable uses participant-deleter with firebaseauth.users.get and firebaseauth.users.delete only. Firestore checks the requesting owner's token. Enable TTL for deletedAccounts.expiresAt. Temporary locks contain only the UID as document ID and an expiry two hours later. Expired locks are removed asynchronously. Deletion covers the login, registration, activity, feedback including images and verification cooldown. It cannot recall email, exports or backups. Future registration is allowed.
 
 Run node tools/delete-emulator.cjs with the demo-ucd-hackathon Auth, Firestore and Functions emulators running in isolation.
+
+## One-click confirmation
+
+The Firebase email callback is https://ucd-hackathon.github.io/confirm.html. Open verification links in a browser with JavaScript enabled. The page checks the operation before applying the one-time code and does not sign the visitor in. Other email actions use the standard Firebase handler.
+
+For attendance, use Registration in the refreshed admin roster or workbook. Confirmed means an active verified account and a saved form matching both UID and email. The legacy confirmedAt field records first verified access, which may be later or never. No privileged database writer is needed. A user without a form must still submit one. To roll back the email handler, restore https://ucd-hackathon.firebaseapp.com/__/auth/action as the Firebase email callback and retain confirm.html for outstanding links.

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+globalThis.document = {getElementById:()=>({})};
+const {roster}=await import('../registrations.mjs');
+const form={uid:'one',email:'one@ucd.ie',confirmedAt:null};
+const account={...form,verified:true};
+const state=(a,f=form)=>roster({accounts:[a],forms:f?[f]:[]}).rows[0].registration;
+assert.equal(state(account),'Confirmed');
+assert.equal(state({...account,verified:false}),'Submitted');
+assert.equal(state({...account,disabled:true}),'Submitted');
+assert.equal(state({...account,email:'different@ucd.ie'}),'Submitted');
+assert.equal(state({...account,uid:'two'}),'Submitted');
+assert.equal(state(account,null),'No saved form');
+console.log('Verified form confirmed before login. Pending, disabled, mismatched and missing forms excluded.');

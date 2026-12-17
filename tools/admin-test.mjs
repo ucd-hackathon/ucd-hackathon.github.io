@@ -158,7 +158,7 @@ try {
   await page.fill('#reg-search','MSc Example');
   await page.click('#reg-list summary');
   assert.match(await page.innerText('#reg-list'),/Workshop/);
-  assert.match(await page.innerText('#reg-list'),/Submitted/);
+  assert.match(await page.innerText('#reg-list'),/Confirmed/);
   for (const width of [1280,320]) {
     await page.setViewportSize({width,height:900});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -177,7 +177,8 @@ try {
   assert.equal(cell(student,'Name (legacy)'),'=1+2');
   assert.equal(cell(student,'Work experience (years)'),0);
   assert.equal(cell(student,'Types of AI training undertaken'),'Workshop\nOnline course');
-  assert.equal(cell(student,'Registration confirmed (UTC)'),null);
+  assert.equal(cell(student,'First verified login (UTC)'),null);
+  assert.equal(cell(student,'Registration'),'Confirmed');
   assert(cell(student,'Form submitted (UTC)') instanceof Date);
   assert.equal(records.filter(r=>cell(r,'Email verification')==='Unavailable').length,101);
   assert.equal(records.filter(r=>cell(r,'Registration')==='No saved form').length,1);

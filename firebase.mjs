@@ -129,8 +129,8 @@ export async function authenticate(email, password, create) {
   return (await action(auth, email, password)).user;
 }
 
-export async function sendLink(user) {
-  await sendEmailVerification(user, link);
+export async function sendLink(user, status = 'resend') {
+  await sendEmailVerification(user, {url: 'https://ucd-hackathon.github.io/account.html#' + status});
 }
 
 const cutoff = Date.parse('2027-03-02T00:00:00Z');
@@ -203,7 +203,7 @@ export async function updateRegistration(user, answers) {
   await updateDoc(registration(user), changes);
 }
 
-// A verified first login promotes the existing form once, including across devices.
+// Record first verified access for editing and feedback. Verification already confirmed the saved form.
 export async function enter(user, rememberLogin) {
   const ref = registration(user);
   const data = await runTransaction(db, async tx => {

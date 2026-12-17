@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Confirm registration · UCD Hackathon</title>
+  <link rel="icon" href="favicon.svg">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f1f6fa;color:#002548;font:1.05rem/1.6 system-ui,sans-serif}
+    header{background:#002548;color:white;font-weight:650;padding:1.35rem 6vw}
+    main{max-width:36rem;margin:10vh auto;padding:clamp(1.5rem,5vw,3rem);background:white;border-top:5px solid #008769;box-shadow:0 12px 40px #0025480d}
+    h1{line-height:1.16;font-size:clamp(1.8rem,5vw,2.4rem);letter-spacing:-.04em;margin:0 0 1rem}
+    p{margin:0;color:#36516b}a{display:inline-block;margin-top:1.5rem;color:#00567f;font-weight:650;text-underline-offset:.25em}
+    [hidden]{display:none}
+  </style>
+</head>
+<body>
+  <header>UCD Smurfit Agentic AI Hackathon</header>
+  <main aria-live="polite">
+    <h1 id="title">Checking your link…</h1>
+    <p id="message">Please keep this page open for a moment.</p>
+    <a id="action" hidden href="account.html#login">Log in</a>
+    <noscript>Enable JavaScript and reopen the link in your email.</noscript>
+  </main>
+  <script type="module" src="confirm.mjs"></script>
+</body>
+</html>

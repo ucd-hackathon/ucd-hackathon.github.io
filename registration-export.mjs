@@ -7,7 +7,7 @@ export async function workbook(rows,labels) {
     views:[{state:'frozen',xSplit:1,ySplit:1,showGridLines:false}]
   });
   const headers = ['Email','Email verification','Account status','Registration',
-    'Form submitted (UTC)','Registration confirmed (UTC)','Account created (UTC)',...labels,'Firebase user ID'];
+    'Form submitted (UTC)','First verified login (UTC)','Account created (UTC)',...labels,'Firebase user ID'];
   sheet.columns = headers.map((header,i)=>({header,width: i===0 ? 42 : i<7 ? 25 : Math.max(24,Math.min(42,header.length+5))}));
   const fill = argb => ({type:'pattern',pattern:'solid',fgColor:{argb}});
   const header = sheet.getRow(1);

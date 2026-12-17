@@ -52,7 +52,7 @@ export function showProfile(user, logOut, registered = true, admin = false) {
 
 if (!onAccountPage) {
   // Use Firebase's session on the public page without reading any registrations.
-  const firebase = await import('./firebase.mjs?v=delete2');
+  const firebase = await import('./firebase.mjs?v=confirm1');
   let generation = 0;
   firebase.onUserChange(async user => {
     const current = ++generation;

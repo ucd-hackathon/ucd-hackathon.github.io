@@ -13,8 +13,8 @@ function message(from,to,link) {
     'Hello,', '',
     'Please verify your email address for the UCD Smurfit Agentic AI Hackathon using this link:', '',
     link, '',
-    'After verifying, log in to finish confirming your registration:',
-    'https://ucd-hackathon.github.io/account.html#login', '',
+    'Opening the link confirms your submitted registration. No login is required.',
+    '',
     'If you did not register, you can ignore this message. Please do not share the verification link.', '',
     'UCD Hackathon organisers'
   ].join('\r\n');

@@ -42,6 +42,7 @@ const user = {...first,emailVerified:false,disabled:false,providerData:[{provide
   assert.equal(messages.length,1);
   assert(!/^(Cc|Bcc):/im.test(messages[0].headers));
   assert(messages[0].body.includes(link));
+  assert(messages[0].body.includes('No login is required'));
   identity = 'different@gmail.com';
   await assert.rejects(gmailSender('test',sender));
   console.log('Sender, verification message, changed account, cooldown and failed delivery tests passed');

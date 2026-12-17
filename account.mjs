@@ -1,6 +1,6 @@
 import { choices, programmes, agentUses, exclusiveUses, aiTraining } from './choices.mjs?v=industry';
-import { showProfile } from './profile-menu.mjs?v=delete2';
-import { showInbox } from './admin.mjs?v=delete3';
+import { showProfile } from './profile-menu.mjs?v=confirm1';
+import { showInbox } from './admin.mjs?v=confirm1';
 import { showFeedback, onFeedback, collectFeedback } from './feedback.mjs?v=1';
 
 const byId = id => document.getElementById(id);
@@ -189,11 +189,11 @@ window.addEventListener('resize', () => notes.forEach(refresh => refresh()));
 
 const screens = {
   admin: ['Admin', 'Manage hackathon registrations and participant feedback.'],
-  register: ['Register for the hackathon', 'All fields are required and would help us offer a better hackathon experience next year. We’ll send you a link to verify your UCD email.', 'Register'],
+  register: ['Register for the hackathon', 'All fields are required and would help us offer a better hackathon experience next year. One click in your UCD email confirms your registration.', 'Register'],
   login: ['Login', 'Use your UCD email and hackathon password.', 'Login'],
   reset: ['Reset password', 'Enter your UCD email to request a password reset link.', 'Send reset link'],
   resend: ['Resend verification', 'Enter your UCD email and hackathon password to request a fresh link.', 'Send verification email'],
-  verify: ['Check your inbox', 'Click the link in your UCD email, then return here to log in. If you’ve already verified your email, log in now. Check your spam folder if the message hasn’t arrived.'],
+  verify: ['Check your inbox', 'Click the link in your UCD email to confirm your submitted registration. No login is needed. Check your spam folder if the message hasn’t arrived.'],
   complete: ['Finish registration', 'Your email is verified. Complete all fields to save your registration.', 'Save registration'],
   edit: ['Edit registration', 'Update your answers below. Your verified UCD email stays the same.', 'Save changes'],
   feedback: ['Send feedback', 'Tell the organisers what worked well or what could be better. If something went wrong, describe what you tried and what happened.'],
@@ -414,7 +414,7 @@ async function submit() {
         warning = 'Your account was created, but your answers weren’t saved. After verification, log in to finish registration.';
       }
     }
-    await firebase.sendLink(user);
+    await firebase.sendLink(user, mode === 'register' ? (warning ? 'incomplete' : 'submitted') : 'resend');
   } catch (error) {
     warning = 'Your account exists, but we couldn’t send the email. Use “Resend verification email” to try again. ' + explain(error);
   } finally {
@@ -542,7 +542,7 @@ window.addEventListener('pageshow', event => {
 });
 
 try {
-  firebase = await import('./firebase.mjs?v=delete2');
+  firebase = await import('./firebase.mjs?v=confirm1');
   await perform(async () => {
     route();
     const user = await firebase.restore();

@@ -50,7 +50,7 @@ export function roster({forms,accounts}) {
     const created = timestamp(form?.createdAt);
     const confirmed = timestamp(form?.confirmedAt);
     const joined = account?.created ? new Date(account.created) : null;
-    const registration = !form ? 'No saved form' : confirmed ? 'Confirmed' : 'Submitted';
+    const registration = !form ? 'No saved form' : verification === 'Verified' && state === 'Active' ? 'Confirmed' : 'Submitted';
     return {login:account?.email ?? email, uid:form?.uid ?? account.uid, email, state, registration, verification, created, confirmed, joined, answers};
   }
   const rows = forms.map(form => {
@@ -83,7 +83,7 @@ function details(row, labels, reminders, data, active) {
   pair('Account',row.state);
   pair('Account created',date(row.joined));
   pair('Form submitted',date(row.created));
-  pair('Registration confirmed',date(row.confirmed));
+  pair('First verified login',date(row.confirmed));
   pair('Firebase user ID',row.uid);
   if (row.created) {
     const stats = data.activity?.get(row.uid);
@@ -145,9 +145,9 @@ export function showRegistrations(firebase) {
     const reminders = reminderActions(rows,data.send,active,data.sender);
     let offset = 0;
     const total = data.forms.length;
-    const verified = rows.filter(r=>r.verification==='Verified' && r.registration !== 'No saved form').length;
+    const verified = rows.filter(r=>r.registration === 'Confirmed').length;
     counts.textContent = total + (total===1?' submitted form':' submitted forms') + ' · ' + verified +
-      ' with verified email · ' + (rows.length-total) + (rows.length-total === 1 ? ' account' : ' accounts') + ' without a form';
+      ' confirmed · ' + (rows.length-total) + (rows.length-total === 1 ? ' account' : ' accounts') + ' without a form';
     function render() {
       const term = search.value.trim().toLowerCase();
       const matches = rows.filter(r => (!filter.value || filter.value === r.verification) &&
@@ -168,7 +168,7 @@ export function showRegistrations(firebase) {
       refresh.disabled = download.disabled = true;
       download.textContent = 'Preparing Excel…';
       try {
-        const {workbook} = await import('./registration-export.mjs?v=1');
+        const {workbook} = await import('./registration-export.mjs?v=confirm1');
         if (!active()) return;
         const file = await workbook(rows,labels);
         if (!active()) return;
