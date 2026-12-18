@@ -162,7 +162,7 @@ async function checkPartnerBand(page, touch) {
   t(await moving(), input + ': logos move before interaction, even on hover or with reduced motion');
   if (touch) await page.touchscreen.tap(...point);
   else await page.mouse.click(...point);
-  await page.waitForTimeout(100);
+  await track.evaluate(async el => { await el.getAnimations()[0].ready; });
   t(!await moving(), input + ': first activation stops the logos');
   if (touch) await band.tap();
   else await band.click();
