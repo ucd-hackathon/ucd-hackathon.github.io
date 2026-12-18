@@ -38,36 +38,28 @@
   if (grid) {
     var list = Array.isArray(C.partners) ? C.partners.filter(function (p) { return p && p.file; }) : [];
     if (list.length) {
-      grid.className = 'band-window';
+      var band = $('#partners');
+      band.classList.add('band-interactive');
       var marks = list.map(function (p) {
-        var content = '<img src="' + esc(p.file) + '" alt=""><span>' + esc(p.name || '') + '</span>';
+        var content = '<img src="' + esc(p.file) + '" alt="" draggable="false"><span>' + esc(p.name || '') + '</span>';
         return p.url ? '<a class="band-mark" target="_blank" rel="noopener" href="' + esc(p.url) + '">' + content + '</a>' : '<span class="band-mark">' + content + '</span>';
       }).join('');
-      grid.innerHTML = '<div class="band-track"><div class="band-group">' + marks + '</div></div>';
-      var track = grid.firstElementChild, group = track.firstElementChild;
-      function fillBand() {
-        var width = group.getBoundingClientRect().width;
-        if (!width) return;
-        track.style.setProperty('--shift', '-' + width + 'px');
-        track.style.animationDuration = (width / 32) + 's';
-        var needed = 1 + Math.ceil(grid.clientWidth / width);
-        while (track.children.length > needed) track.lastElementChild.remove();
-        while (track.children.length < needed) {
-          var copy = group.cloneNode(true);
-          copy.setAttribute('aria-hidden', 'true');
-          copy.querySelectorAll('a').forEach(function (link) { link.tabIndex = -1; });
-          track.appendChild(copy);
-        }
+      grid.innerHTML = '<button class="band-surface" type="button" aria-label="Scroll partner logos" aria-pressed="true"></button>' +
+        '<div class="band-window"><div class="band-track"><div class="band-group">' + marks + '</div></div></div>';
+      var surface = $('.band-surface', grid);
+      var track = $('.band-track', grid);
+      track.style.setProperty('--partner-count', list.length);
+      // Three equal groups cover the window throughout a one-group shift, even after rotation.
+      for (var i = 0; i < 2; i++) {
+        var copy = track.firstElementChild.cloneNode(true);
+        copy.setAttribute('aria-hidden', 'true');
+        $$('a', copy).forEach(function (link) { link.tabIndex = -1; });
+        track.appendChild(copy);
       }
-      fillBand();
-      var bandObserver = new ResizeObserver(fillBand);
-      bandObserver.observe(group);
-      bandObserver.observe(grid);
-      var toggle = $('#band-toggle');
-      toggle.hidden = false;
-      toggle.onclick = function () {
-        toggle.textContent = track.classList.toggle('paused') ? 'Resume motion' : 'Pause motion';
-      };
+      // A native click covers taps, mouse clicks and keyboard activation without double-firing.
+      band.addEventListener('click', function () {
+        surface.setAttribute('aria-pressed', surface.getAttribute('aria-pressed') !== 'true');
+      });
     } else {
       grid.className = 'partners-empty';
       grid.innerHTML = '<strong>Partners to be announced.</strong><br>Want your logo here? ' +

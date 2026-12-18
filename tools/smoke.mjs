@@ -26,6 +26,7 @@ try {
   }
   t(await page.locator('#program .slot').count() === 4, 'four key dates');
   t(await page.locator('#partners-grid .band-group:first-child img').count() === 2, 'both partners shown');
+  await checkPartnerBand(page, false);
   await page.click('.faq summary >> nth=0');
   t(await page.locator('.faq >> nth=0').evaluate(d => d.open), 'FAQ opens');
   await page.screenshot({ path: path.join(HERE, 'shot-desktop.png'), fullPage: true });
@@ -67,6 +68,10 @@ try {
   t(+(await page.locator('[data-cd="days"]').textContent()) > 0, 'countdown counts days');
   t(await page.locator('.hero a[href="account.html#login"]:visible').count() === 1, 'login link');
   t(await page.locator('.band-group:first-child img').count() === 3, 'partner logo drawn');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await checkPartnerBand(page, true);
+  t(await page.locator('.nav-toggle svg').count() === 2, 'tapping the band preserves both menu icons');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   t(await page.locator('#nav').isHidden(), 'phone menu closed');
   await page.click('.nav-toggle');
   t(await page.locator('#nav').isVisible(), 'phone menu opens');
@@ -135,3 +140,31 @@ try {
 } finally { await browser.close(); srv.close(); }
 console.log(fails ? `${fails} failed` : 'smoke passed');
 process.exit(fails ? 1 : 0);
+
+async function checkPartnerBand(page, touch) {
+  const band = page.locator('#partners');
+  const track = band.locator('.band-track');
+  const input = touch ? 'touch' : 'mouse';
+  await band.scrollIntoViewIfNeeded();
+  t(!/pause|resume/i.test(await band.innerText()), input + ': no motion text on the band');
+  // Use a point on a moving logo. Locator clicks wait for a stationary element.
+  const point = await band.locator('.band-mark:not(a) img').evaluateAll(images => {
+    const rect = images.map(img => img.getBoundingClientRect()).find(r => r.left > 0 && r.right < innerWidth);
+    return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+  });
+  if (!touch) await page.mouse.move(...point);
+  const left = () => track.evaluate(el => el.getBoundingClientRect().left);
+  async function moving() {
+    const x = await left();
+    await page.waitForTimeout(250);
+    return Math.abs(await left() - x) > 1;
+  }
+  t(await moving(), input + ': logos move before interaction, even on hover or with reduced motion');
+  if (touch) await page.touchscreen.tap(...point);
+  else await page.mouse.click(...point);
+  await page.waitForTimeout(100);
+  t(!await moving(), input + ': first activation stops the logos');
+  if (touch) await band.tap();
+  else await band.click();
+  t(await moving(), input + ': second activation resumes scrolling');
+}
